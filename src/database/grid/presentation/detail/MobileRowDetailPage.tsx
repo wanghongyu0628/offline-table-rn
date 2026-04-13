@@ -1,7 +1,7 @@
 // 移动端行详情页 - 对应 AppFlowy 的 mobile_card_detail_screen.dart
 // 支持横向手势滑动切换行（对应 PageView）
 import React, { useCallback, useRef, useState } from 'react';
-import { View, FlatList, Dimensions, Modal } from 'react-native';
+import { View, FlatList, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGridStore } from '@/store/useGridStore';
 import { RowCover } from '@/types/database';
@@ -137,12 +137,14 @@ export const MobileRowDetailPage: React.FC<Props> = ({ rowId, onBack }) => {
       </View>
 
       {/* 封面选择器 - 对应 AppFlowy FileUploadMenu */}
-      <Modal visible={showCoverPicker} transparent animationType="slide" onRequestClose={() => setShowCoverPicker(false)}>
-        <CoverPicker
-          onSelect={handleCoverSelect}
-          onClose={() => setShowCoverPicker(false)}
-        />
-      </Modal>
+      {showCoverPicker && (
+        <View className="absolute inset-0 z-50">
+          <CoverPicker
+            onSelect={handleCoverSelect}
+            onClose={() => setShowCoverPicker(false)}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 };

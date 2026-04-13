@@ -31,6 +31,12 @@ export interface Field {
   type: FieldType;
   visibility: FieldVisibility;
   isPrimary: boolean;
+  // 类型专属配置 - 对应 AppFlowy TypeOptionData
+  options?: SelectOption[];          // SingleSelect / MultiSelect
+  numberFormat?: string;             // Number
+  dateFormat?: string;               // DateTime / LastEditedTime / CreatedTime
+  timeFormat?: string;               // DateTime / LastEditedTime / CreatedTime
+  includeTime?: boolean;             // LastEditedTime / CreatedTime
 }
 
 export enum FieldVisibility {

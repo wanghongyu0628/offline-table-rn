@@ -8,6 +8,7 @@ import { NumberCell } from './NumberCell';
 import { DateCell } from './DateCell';
 import { SelectOptionCell } from './SelectOptionCell';
 import { CheckboxCell } from './CheckboxCell';
+import { MediaCell } from './MediaCell';
 
 interface Props {
   data: CellData;
@@ -42,6 +43,8 @@ export const CellContainer: React.FC<Props> = ({
         return <SelectOptionCell data={data} isMulti={true} onPress={onPress} />;
       case FieldType.Checkbox:
         return <CheckboxCell data={data} onPress={onPress} />;
+      case FieldType.Media:
+        return <MediaCell data={data} onPress={onPress} />;
       case FieldType.URL:
       case FieldType.Email:
       case FieldType.PhoneNumber:

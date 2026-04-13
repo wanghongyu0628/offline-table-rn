@@ -1,6 +1,6 @@
 // 属性行组件 - 对应 AppFlowy 的 _PropertyCell
 // 展示：圆角边框容器 + 字段图标名 + 值
-// 编辑：Select 用底部弹窗（含选项更多操作），Date 用日历网格选择器
+// 编辑：Select 用底部弹窗，Date 用日历网格，Media 用文件选择器，URL 可跳转
 import React, { useState } from 'react';
 import {
   View,
@@ -9,9 +9,14 @@ import {
   TextInput,
   ScrollView,
   Modal,
+  Image,
+  Linking,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Field, FieldType } from '@/types/database';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import { Field, FieldType, SelectOption } from '@/types/database';
 import { getFieldIcon, getFieldColor } from '../widgets/cell/fieldIcon';
 
 interface Props {
@@ -26,6 +31,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
   const [editingValue, setEditingValue] = useState('');
   const [showSelectEditor, setShowSelectEditor] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showMediaEditor, setShowMediaEditor] = useState(false);
 
   const iconColor = getFieldColor(field.type);
 
@@ -40,13 +46,24 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
       setShowSelectEditor(true);
     } else if (field.type === FieldType.DateTime) {
       setShowDatePicker(true);
+    } else if (field.type === FieldType.Media) {
+      setShowMediaEditor(true);
+    } else if (field.type === FieldType.URL && value) {
+      // URL 类型：有值时尝试跳转，无值时编辑
+      const url = String(value);
+      if (url.startsWith('http')) {
+        Linking.openURL(url).catch(() => {});
+      } else {
+        setEditingValue(url);
+        setIsEditing(true);
+      }
     } else {
       setEditingValue(typeof value === 'string' ? value : String(value ?? ''));
       setIsEditing(true);
     }
   };
 
-  // 圆角边框容器 - 对应 AppFlowy 的 bordered rounded box (radius 14, min-h 48)
+  // 圆角边框容器
   const CellContainer = ({ children, showChevron = false }: { children: React.ReactNode; showChevron?: boolean }) => (
     <TouchableOpacity
       className="min-h-[48px] flex-row items-center rounded-[14px] border border-[#E5E5E5] px-3 py-2.5 bg-white"
@@ -61,6 +78,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
   );
 
   const renderValue = () => {
+    // Checkbox
     if (field.type === FieldType.Checkbox) {
       const checked = value === true || value === 'true';
       return (
@@ -76,6 +94,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
       );
     }
 
+    // Select
     if (field.type === FieldType.SingleSelect || field.type === FieldType.MultiSelect) {
       const options = Array.isArray(value) ? value : [];
       return (
@@ -85,9 +104,9 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
           ) : (
             <View className="flex-row flex-wrap gap-1">
               {options.map((opt: any) => (
-                <View key={opt.id} className="px-2 py-0.5 rounded-md"
+                <View key={opt.id} className="px-2.5 py-1 rounded-md"
                   style={{ backgroundColor: opt.color || '#E0E0E0' }}>
-                  <Text className="text-[13px] text-[#333]">{opt.name}</Text>
+                  <Text className="text-[14px] text-[#333]">{opt.name}</Text>
                 </View>
               ))}
             </View>
@@ -96,6 +115,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
       );
     }
 
+    // DateTime
     if (field.type === FieldType.DateTime) {
       return (
         <CellContainer>
@@ -108,6 +128,44 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
       );
     }
 
+    // Media - 对应 AppFlowy GridMediaCellSkin
+    if (field.type === FieldType.Media) {
+      const files: any[] = Array.isArray(value) ? value : [];
+      return (
+        <CellContainer showChevron={files.length === 0}>
+          {files.length === 0 ? (
+            <Text className="text-[15px] text-[#BDBDBD]">添加媒体</Text>
+          ) : (
+            <View className="flex-row flex-wrap gap-1.5">
+              {files.map((file: any, index: number) => (
+                <View key={file.id || index} className="w-[28px] h-[28px] rounded-md overflow-hidden bg-[#f0f0f0] items-center justify-center">
+                  {file.type === 'image' ? (
+                    <Image source={{ uri: file.url }} className="w-full h-full" resizeMode="cover" />
+                  ) : (
+                    <Ionicons name="document-outline" size={16} color="#999" />
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+        </CellContainer>
+      );
+    }
+
+    // URL - 对应 AppFlowy URLCell
+    if (field.type === FieldType.URL) {
+      return (
+        <CellContainer>
+          {value ? (
+            <Text className="text-[15px] text-[#007AFF]" numberOfLines={1}>{String(value)}</Text>
+          ) : (
+            <Text className="text-[15px] text-[#BDBDBD]">输入链接</Text>
+          )}
+        </CellContainer>
+      );
+    }
+
+    // 通用文本编辑
     if (isEditing) {
       return (
         <CellContainer>
@@ -156,6 +214,11 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
       <Modal visible={showDatePicker} transparent animationType="slide" onRequestClose={() => setShowDatePicker(false)}>
         <CalendarDatePicker value={value} onSave={onUpdate} onClose={() => setShowDatePicker(false)} />
       </Modal>
+
+      {/* Media 编辑器 */}
+      <Modal visible={showMediaEditor} transparent animationType="slide" onRequestClose={() => setShowMediaEditor(false)}>
+        <MediaEditor value={value} onSave={onUpdate} onClose={() => setShowMediaEditor(false)} />
+      </Modal>
     </>
   );
 };
@@ -173,7 +236,7 @@ function formatDate(dateStr: string): string {
 
 // ============================================================
 // Select 编辑器 - 对应 AppFlowy MobileSelectOptionEditor
-// 含：搜索 + 选项列表（即时切换）+ 更多操作（重命名/改色/删除）
+// 选项来源：field.options（字段定义）+ 当前选中值
 // ============================================================
 const OPTION_COLORS = [
   '#FFE0B2', '#C8E6C9', '#BBDEFB', '#F8BBD0',
@@ -190,21 +253,18 @@ const SelectEditor: React.FC<{
   const isMulti = field.type === FieldType.MultiSelect;
   const selectedOptions: any[] = Array.isArray(value) ? [...value] : [];
   const [searchText, setSearchText] = useState('');
-  const [moreOption, setMoreOption] = useState<any>(null); // 更多操作的目标选项
+  const [moreOption, setMoreOption] = useState<any>(null);
 
-  // 所有选项
-  const presetNames = ['待处理', '进行中', '已完成', '高优先级', '中优先级', '低优先级'];
+  // 选项来源：字段定义的 options + 当前已选（防止孤立）
+  // 对应 AppFlowy: _loadAllOptions 从 TypeOptionPB 读取
+  const fieldOptions: SelectOption[] = field.options || [];
   const allOptions = (() => {
     const map = new Map<string, any>();
-    for (const opt of selectedOptions) map.set(opt.id, opt);
-    for (const name of presetNames) {
-      if (![...map.values()].some((o) => o.name === name)) {
-        map.set(`preset_${name}`, {
-          id: `preset_${name}`,
-          name,
-          color: OPTION_COLORS[presetNames.indexOf(name) % OPTION_COLORS.length],
-        });
-      }
+    // 先放字段定义的选项
+    for (const opt of fieldOptions) map.set(opt.id, { ...opt });
+    // 再补充当前已选但不在字段定义中的选项
+    for (const opt of selectedOptions) {
+      if (!map.has(opt.id)) map.set(opt.id, { ...opt });
     }
     return Array.from(map.values());
   })();
@@ -237,7 +297,6 @@ const SelectEditor: React.FC<{
 
   const isSelected = (opt: any) => selectedOptions.some((s: any) => s.id === opt.id);
 
-  // --- 更多操作子视图 ---
   if (moreOption) {
     return <OptionMoreEditor option={moreOption} onSave={onSave} selectedOptions={selectedOptions} onBack={() => setMoreOption(null)} onClose={onClose} />;
   }
@@ -284,7 +343,6 @@ const SelectEditor: React.FC<{
             return (
               <View key={option.id} className="flex-row items-center py-3 border-b border-[#f0f0f0]">
                 <TouchableOpacity className="flex-1 flex-row items-center" onPress={() => toggleOption(option)} activeOpacity={0.7}>
-                  {/* 选中指示器 */}
                   <View className="w-6 h-6 rounded-full mr-3 items-center justify-center"
                     style={selected ? { backgroundColor: option.color || '#007AFF' } : { borderWidth: 1.5, borderColor: '#D0D0D0' }}>
                     {selected && <Ionicons name="checkmark" size={14} color="#fff" />}
@@ -293,7 +351,6 @@ const SelectEditor: React.FC<{
                     <Text className="text-[14px] text-[#333]">{option.name}</Text>
                   </View>
                 </TouchableOpacity>
-                {/* 更多按钮 - 对应 AppFlowy 三点按钮 */}
                 <TouchableOpacity className="p-2 ml-1" onPress={() => setMoreOption(option)}>
                   <Ionicons name="ellipsis-horizontal" size={18} color="#999" />
                 </TouchableOpacity>
@@ -306,7 +363,7 @@ const SelectEditor: React.FC<{
   );
 };
 
-// --- 选项更多操作 - 对应 AppFlowy 的 _MoreOptions ---
+// --- 选项更多操作 ---
 const OptionMoreEditor: React.FC<{
   option: any;
   onSave: (value: any) => void;
@@ -318,7 +375,6 @@ const OptionMoreEditor: React.FC<{
   const [editColor, setEditColor] = useState(option.color);
 
   const handleRename = () => {
-    // 更新选项名称
     const updated = selectedOptions.map((o: any) =>
       o.id === option.id ? { ...o, name: editName } : o
     );
@@ -344,14 +400,10 @@ const OptionMoreEditor: React.FC<{
       <TouchableOpacity className="flex-1" activeOpacity={1} onPress={onBack} />
       <View className="bg-white rounded-t-3xl px-5 pb-8 pt-4">
         <View className="w-9 h-1 bg-[#c0c0c0] rounded-full self-center mb-4" />
-
-        {/* 返回按钮 */}
         <TouchableOpacity className="flex-row items-center mb-4 gap-1" onPress={onBack}>
           <Ionicons name="chevron-back" size={20} color="#007AFF" />
           <Text className="text-[15px] text-[#007AFF]">返回</Text>
         </TouchableOpacity>
-
-        {/* 重命名 */}
         <Text className="text-[13px] text-[#666] mb-2">名称</Text>
         <TextInput
           className="border border-[#e0e0e0] rounded-lg px-3 py-2.5 text-[15px] mb-4"
@@ -360,8 +412,6 @@ const OptionMoreEditor: React.FC<{
           onBlur={handleRename}
           returnKeyType="done"
         />
-
-        {/* 颜色选择 - 对应 AppFlowy OptionColorList */}
         <Text className="text-[13px] text-[#666] mb-2">颜色</Text>
         <View className="flex-row flex-wrap gap-2.5 mb-6">
           {OPTION_COLORS.map((color) => (
@@ -375,8 +425,6 @@ const OptionMoreEditor: React.FC<{
             </TouchableOpacity>
           ))}
         </View>
-
-        {/* 删除 */}
         <TouchableOpacity
           className="flex-row items-center justify-center py-3 rounded-xl bg-[#FFF0F0] gap-2"
           onPress={handleDelete}
@@ -390,8 +438,254 @@ const OptionMoreEditor: React.FC<{
 };
 
 // ============================================================
+// Media 编辑器 - 对应 AppFlowy MobileFileUploadMenu + MobileMediaCellEditor
+// 支持：拍照 + 相册 + 文件系统 + 网络URL + 文件列表管理
+// ============================================================
+interface MediaFile {
+  id: string;
+  url: string;
+  name: string;
+  type: 'image' | 'file';
+}
+
+const MediaEditor: React.FC<{
+  value: any;
+  onSave: (value: any) => void;
+  onClose: () => void;
+}> = ({ value, onSave, onClose }) => {
+  const files: MediaFile[] = Array.isArray(value) ? value : [];
+  const [urlInput, setUrlInput] = useState('');
+  const [tab, setTab] = useState<'upload' | 'network'>('upload');
+
+  // 判断是否为图片 URL
+  const isImageUrl = (url: string) =>
+    /\.(jpg|jpeg|png|gif|webp|bmp|svg)(\?.*)?$/i.test(url);
+
+  // 添加文件到列表
+  const addFile = (url: string, name: string) => {
+    const newFile: MediaFile = {
+      id: `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      url,
+      name,
+      type: isImageUrl(url) ? 'image' : 'file',
+    };
+    onSave([...files, newFile]);
+  };
+
+  const removeFile = (id: string) => {
+    onSave(files.filter((f) => f.id !== id));
+  };
+
+  // 拍照 - 对应 AppFlowy ImagePicker().pickMultiImage() 之外的相机功能
+  // 在 AppFlowy 基础上新增
+  const handleCamera = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('权限不足', '需要相机权限才能拍照');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        addFile(asset.uri, `拍照_${new Date().toLocaleTimeString()}.jpg`);
+      }
+    } catch (e) {
+      console.warn('Camera error:', e);
+    }
+  };
+
+  // 从相册选择 - 对应 AppFlowy _uploadFileFromGallery (ImagePicker.pickMultiImage)
+  const handleGallery = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('权限不足', '需要相册权限才能选择图片');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        quality: 0.8,
+      });
+      if (!result.canceled) {
+        for (const asset of result.assets) {
+          const name = asset.fileName || asset.uri.split('/').pop() || 'image.jpg';
+          addFile(asset.uri, name);
+        }
+      }
+    } catch (e) {
+      console.warn('Gallery error:', e);
+    }
+  };
+
+  // 从文件系统选择 - 对应 AppFlowy _uploadFile (FilePickerService.pickFiles)
+  const handleFilePicker = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        multiple: true,
+      });
+      if (!result.canceled && result.assets) {
+        for (const asset of result.assets) {
+          addFile(asset.uri, asset.name);
+        }
+      }
+    } catch (e) {
+      console.warn('File picker error:', e);
+    }
+  };
+
+  // 网络URL添加 - 对应 AppFlowy _FileUploadNetwork
+  const handleAddUrl = () => {
+    const url = urlInput.trim();
+    if (!url) return;
+    // URL 验证 - 对应 AppFlowy checkUrlValidity
+    const urlRegex = /^https?:\/\/(www\.)?[a-zA-Z0-9\-\.]+\.[a-zA-Z]{2,}(\/[^\s]*)?$/;
+    if (!urlRegex.test(url)) {
+      Alert.alert('无效链接', '请输入有效的 HTTP/HTTPS 链接');
+      return;
+    }
+    const name = url.split('/').pop() || url.split('/').filter(Boolean).pop() || 'file';
+    addFile(url, name);
+    setUrlInput('');
+  };
+
+  return (
+    <View className="flex-1 justify-end bg-black/30">
+      <TouchableOpacity className="flex-1" activeOpacity={1} onPress={onClose} />
+      <View className="bg-white rounded-t-3xl" style={{ height: 460 }}>
+        <View className="w-9 h-1 bg-[#c0c0c0] rounded-full self-center mt-2 mb-3" />
+
+        {/* 标题栏 - 对应 AppFlowy MobileMediaCellEditor header */}
+        <View className="px-5 pb-3 border-b border-[#e0e0e0] flex-row items-center justify-between">
+          <Text className="text-[17px] font-semibold text-[#333]">媒体</Text>
+          <TouchableOpacity className="p-1" onPress={onClose}>
+            <Ionicons name="close" size={22} color="#999" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Tab 切换 - 对应 AppFlowy MobileFileUploadMenu tabs */}
+        <View className="flex-row bg-[#f5f5f5] mx-5 mt-3 rounded-lg p-1">
+          <TouchableOpacity
+            className={`flex-1 py-2 rounded-md items-center ${tab === 'upload' ? 'bg-white shadow-sm' : ''}`}
+            onPress={() => setTab('upload')}
+          >
+            <Text className={`text-[14px] ${tab === 'upload' ? 'text-[#333] font-medium' : 'text-[#999]'}`}>
+              上传
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            className={`flex-1 py-2 rounded-md items-center ${tab === 'network' ? 'bg-white shadow-sm' : ''}`}
+            onPress={() => setTab('network')}
+          >
+            <Text className={`text-[14px] ${tab === 'network' ? 'text-[#333] font-medium' : 'text-[#999]'}`}>
+              网络链接
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 上传 Tab - 对应 AppFlowy _FileUploadLocal */}
+        {tab === 'upload' && (
+          <View className="px-5 py-4 border-b border-[#f0f0f0]">
+            {/* 相册按钮 - 对应 AppFlowy Gallery */}
+            <TouchableOpacity
+              className="flex-row items-center py-3 gap-3 border-b border-[#f0f0f0]"
+              onPress={handleGallery}
+              activeOpacity={0.7}
+            >
+              <View className="w-9 h-9 rounded-lg bg-[#E8F4FD] items-center justify-center">
+                <Ionicons name="images-outline" size={20} color="#007AFF" />
+              </View>
+              <Text className="text-[15px] text-[#333]">从相册选择</Text>
+            </TouchableOpacity>
+
+            {/* 文件系统按钮 - 对应 AppFlowy Browse */}
+            <TouchableOpacity
+              className="flex-row items-center py-3 gap-3 border-b border-[#f0f0f0]"
+              onPress={handleFilePicker}
+              activeOpacity={0.7}
+            >
+              <View className="w-9 h-9 rounded-lg bg-[#E8F4FD] items-center justify-center">
+                <Ionicons name="folder-outline" size={20} color="#007AFF" />
+              </View>
+              <Text className="text-[15px] text-[#333]">浏览文件</Text>
+            </TouchableOpacity>
+
+            {/* 拍照按钮 - 在 AppFlowy 基础上新增 */}
+            <TouchableOpacity
+              className="flex-row items-center py-3 gap-3"
+              onPress={handleCamera}
+              activeOpacity={0.7}
+            >
+              <View className="w-9 h-9 rounded-lg bg-[#E8F4FD] items-center justify-center">
+                <Ionicons name="camera-outline" size={20} color="#007AFF" />
+              </View>
+              <Text className="text-[15px] text-[#333]">拍照</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* 网络 Tab - 对应 AppFlowy _FileUploadNetwork */}
+        {tab === 'network' && (
+          <View className="px-5 py-4 border-b border-[#f0f0f0]">
+            <TextInput
+              className="border border-[#e0e0e0] rounded-lg px-3 py-2.5 text-[14px] mb-3"
+              value={urlInput}
+              onChangeText={setUrlInput}
+              placeholder="https://example.com/image.jpg"
+              placeholderTextColor="#BDBDBD"
+              autoCapitalize="none"
+              keyboardType="url"
+              returnKeyType="done"
+              onSubmitEditing={handleAddUrl}
+            />
+            <TouchableOpacity
+              className="py-2.5 rounded-lg bg-[#007AFF] items-center"
+              onPress={handleAddUrl}
+            >
+              <Text className="text-[14px] text-white font-medium">嵌入链接</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* 已有文件列表 - 对应 AppFlowy MobileMediaCellEditor file list */}
+        <ScrollView className="flex-1 px-5 py-2" keyboardShouldPersistTaps="handled">
+          {files.length === 0 && (
+            <View className="py-6 items-center">
+              <Ionicons name="images-outline" size={36} color="#D0D0D0" />
+              <Text className="text-[14px] text-[#999] mt-2">暂无媒体文件</Text>
+            </View>
+          )}
+          {files.map((file) => (
+            <View key={file.id} className="flex-row items-center py-2.5 border-b border-[#f0f0f0]">
+              {/* 缩略图 */}
+              <View className="w-[40px] h-[40px] rounded-lg overflow-hidden bg-[#f0f0f0] items-center justify-center mr-3">
+                {file.type === 'image' ? (
+                  <Image source={{ uri: file.url }} className="w-full h-full" resizeMode="cover" />
+                ) : (
+                  <Ionicons name="document-outline" size={20} color="#999" />
+                )}
+              </View>
+              {/* 文件名 */}
+              <Text className="flex-1 text-[14px] text-[#333]" numberOfLines={1}>{file.name}</Text>
+              {/* 删除 */}
+              <TouchableOpacity className="p-2" onPress={() => removeFile(file.id)}>
+                <Ionicons name="close-circle" size={20} color="#999" />
+              </TouchableOpacity>
+            </View>
+          ))}
+        </ScrollView>
+      </View>
+    </View>
+  );
+};
+
+// ============================================================
 // Date 编辑器 - 对应 AppFlowy MobileAppFlowyDatePicker
-// 自定义日历网格 + 清除按钮
 // ============================================================
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
@@ -407,7 +701,6 @@ const CalendarDatePicker: React.FC<{
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
   const [selectedDate, setSelectedDate] = useState<Date | null>(value ? initialDate : null);
 
-  // 月份导航
   const prevMonth = () => {
     if (viewMonth === 0) { setViewMonth(11); setViewYear(viewYear - 1); }
     else setViewMonth(viewMonth - 1);
@@ -417,11 +710,9 @@ const CalendarDatePicker: React.FC<{
     else setViewMonth(viewMonth + 1);
   };
 
-  // 计算日历网格数据
-  const firstDay = new Date(viewYear, viewMonth, 1).getDay(); // 0=Sun
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
-  // 选中某天
   const selectDay = (day: number) => {
     const d = new Date(viewYear, viewMonth, day);
     setSelectedDate(d);
@@ -429,22 +720,18 @@ const CalendarDatePicker: React.FC<{
     onSave(formatted);
   };
 
-  // 是否是今天
   const isToday = (day: number) =>
     viewYear === today.getFullYear() && viewMonth === today.getMonth() && day === today.getDate();
 
-  // 是否被选中
   const isSelected = (day: number) =>
     selectedDate && viewYear === selectedDate.getFullYear() && viewMonth === selectedDate.getMonth() && day === selectedDate.getDate();
 
-  // 清除日期
   const clearDate = () => {
     setSelectedDate(null);
     onSave('');
     onClose();
   };
 
-  // 构建日历行
   const calendarRows: (number | null)[][] = [];
   let row: (number | null)[] = [];
   for (let i = 0; i < firstDay; i++) row.push(null);
@@ -459,21 +746,15 @@ const CalendarDatePicker: React.FC<{
       <TouchableOpacity className="flex-1" activeOpacity={1} onPress={onClose} />
       <View className="bg-white rounded-t-3xl px-5 pb-8 pt-4">
         <View className="w-9 h-1 bg-[#c0c0c0] rounded-full self-center mb-4" />
-
-        {/* 月份导航 */}
         <View className="flex-row items-center justify-between mb-4">
           <TouchableOpacity className="p-2" onPress={prevMonth}>
             <Ionicons name="chevron-back" size={22} color="#333" />
           </TouchableOpacity>
-          <Text className="text-[17px] font-semibold text-[#333]">
-            {viewYear}年 {MONTHS[viewMonth]}
-          </Text>
+          <Text className="text-[17px] font-semibold text-[#333]">{viewYear}年 {MONTHS[viewMonth]}</Text>
           <TouchableOpacity className="p-2" onPress={nextMonth}>
             <Ionicons name="chevron-forward" size={22} color="#333" />
           </TouchableOpacity>
         </View>
-
-        {/* 星期头 */}
         <View className="flex-row mb-2">
           {WEEKDAYS.map((d) => (
             <View key={d} className="flex-1 items-center">
@@ -481,8 +762,6 @@ const CalendarDatePicker: React.FC<{
             </View>
           ))}
         </View>
-
-        {/* 日历网格 - 对应 AppFlowy MobileDatePicker */}
         {calendarRows.map((week, wi) => (
           <View key={wi} className="flex-row">
             {week.map((day, di) => (
@@ -505,8 +784,6 @@ const CalendarDatePicker: React.FC<{
             ))}
           </View>
         ))}
-
-        {/* 清除日期按钮 */}
         <TouchableOpacity
           className="flex-row items-center justify-center py-3 mt-3 rounded-xl bg-[#f5f5f5] gap-2"
           onPress={clearDate}

@@ -41,6 +41,11 @@ const generateMockFields = (): Field[] => [
     type: FieldType.SingleSelect,
     visibility: FieldVisibility.AlwaysShown,
     isPrimary: false,
+    options: [
+      { id: 'opt_todo', name: '待处理', color: '#FFE0B2' },
+      { id: 'opt_progress', name: '进行中', color: '#BBDEFB' },
+      { id: 'opt_done', name: '已完成', color: '#C8E6C9' },
+    ],
   },
   {
     id: '3',

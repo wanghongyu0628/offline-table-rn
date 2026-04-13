@@ -1,0 +1,86 @@
+{
+  "timestamp": "2026-04-13T00:00:00.000Z",
+  "project": "offline-table-rn",
+  "description": "Expo React Native 离线表格应用，复刻 AppFlowy Grid 视图",
+  "rootClaudeMd": "CLAUDE.md",
+  "modules": [
+    {
+      "path": "src/app",
+      "role": "expo-router 页面路由层",
+      "entry": "_layout.tsx",
+      "keyFiles": ["index.tsx", "test.tsx", "row-detail.tsx", "new-property.tsx"]
+    },
+    {
+      "path": "src/types",
+      "role": "核心类型定义（Field, Row, Cell, FieldType 等）",
+      "entry": "database.ts"
+    },
+    {
+      "path": "src/store",
+      "role": "Zustand 状态管理",
+      "entry": "useGridStore.ts"
+    },
+    {
+      "path": "src/services",
+      "role": "数据持久化与 Excel 服务",
+      "keyFiles": ["databaseService.ts", "excelService.ts"]
+    },
+    {
+      "path": "src/hooks",
+      "role": "React Hooks（数据库桥接、主题）",
+      "keyFiles": ["useDatabase.ts", "use-theme.ts", "use-color-scheme.ts"]
+    },
+    {
+      "path": "src/constants",
+      "role": "主题常量（颜色、字体、间距）",
+      "entry": "theme.ts"
+    },
+    {
+      "path": "src/database/grid",
+      "role": "Grid 视图核心模块（布局、单元格、过滤器、排序、行详情）",
+      "entry": "index.ts",
+      "keyFiles": [
+        "presentation/MobileGridPage.tsx",
+        "presentation/GridScrollController.ts",
+        "layout/sizes.ts",
+        "presentation/widgets/cell/edit/CellEditor.tsx",
+        "presentation/detail/MobileRowDetailPage.tsx",
+        "presentation/detail/NewPropertyEditor.tsx"
+      ]
+    },
+    {
+      "path": "src/mobile",
+      "role": "移动端专用组件（字段编辑器、过滤/排序 BottomSheet）",
+      "keyFiles": [
+        "presentation/database/field/MobileFieldTypeGrid.tsx",
+        "presentation/database/field/MobileFieldEditor.tsx"
+      ]
+    },
+    {
+      "path": "src/components",
+      "role": "通用 UI 组件（Excel 导入、主题组件、Tab 导航）",
+      "keyFiles": ["ExcelImporter.tsx", "themed-text.tsx", "themed-view.tsx", "app-tabs.tsx"]
+    }
+  ],
+  "coverage": {
+    "totalFiles": 68,
+    "scannedFiles": 65,
+    "percentage": 95.6,
+    "skippedCategories": ["assets/images/**", ".git/**", "node_modules/**", "*.lock"]
+  },
+  "gaps": {
+    "testing": "项目无任何测试文件或测试框架",
+    "eslint": "项目根目录无 .eslintrc 配置文件，仅通过 expo lint 使用默认配置",
+    "ci": "无 CI/CD 配置",
+    "missingImplementations": [
+      "useDatabase hook 与 useGridStore 的 mock 数据初始化并存，持久化桥接未完全统一",
+      "GridToolbar 的 onFilterPress/onSortPress 回调仅为 console.log",
+      "Row.cover 功能存在类型定义但未完全集成到数据库持久化层"
+    ]
+  },
+  "rulesFiles": {
+    "cursorRules": false,
+    "cursorrules": false,
+    "githubCopilotInstructions": false
+  }
+}
