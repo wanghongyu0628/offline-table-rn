@@ -5,15 +5,17 @@ import { useGridStore } from "@/store/useGridStore";
 import { DatabaseView, Field, isFieldVisible } from "@/types/database";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { getFieldIcon, getFieldColor } from "./widgets/cell/fieldIcon";
 import { MobileGridFab } from "./widgets/fab/MobileGridFab";
 import { MobileGridRow } from "./widgets/row/MobileGridRow";
 import { GridToolbar } from "./widgets/toolbar/GridToolbar";
@@ -23,6 +25,7 @@ interface Props {
   onDeleted?: () => void;
   initialRowId?: string;
   shrinkWrap?: boolean;
+  showBackButton?: boolean;
 }
 
 export const MobileGridPage: React.FC<Props> = ({
@@ -30,23 +33,19 @@ export const MobileGridPage: React.FC<Props> = ({
   onDeleted,
   initialRowId,
   shrinkWrap = false,
+  showBackButton = false,
 }) => {
   const fields = useGridStore((state) => state.fields);
   const rows = useGridStore((state) => state.rows);
   const isLoading = useGridStore((state) => state.isLoading);
-  const initialize = useGridStore((state) => state.initialize);
   const createRow = useGridStore((state) => state.createRow);
 
   const [showExcelModal, setShowExcelModal] = useState(false);
 
-  // 初始化
-  useEffect(() => {
-    initialize(view);
-  }, [initialize]);
-
   // 打开行详情 - 对应 AppFlowy 的 context.push
   const handleOpenRowDetail = (rowId: string) => {
-    router.push({ pathname: "/row-detail", params: { rowId } });
+    const gridId = useGridStore.getState().currentGridId || view.id;
+    router.push({ pathname: '/grid/[id]/row-detail', params: { id: gridId, rowId } });
   };
 
   // 打开第一行详情
@@ -56,12 +55,21 @@ export const MobileGridPage: React.FC<Props> = ({
     }
   };
 
-  // 创建新行
+  // FAB 新建行 - 对应 AppFlowy: 创建行 + 立即打开详情页
+  const handleFabCreateRow = () => {
+    createRow(false);
+    // createRow 会在 rows 头部插入新行，取第一行 id
+    const store = useGridStore.getState();
+    if (store.rows.length > 0) {
+      handleOpenRowDetail(store.rows[0].id);
+    }
+  };
+
+  // 普通新建行按钮
   const handleCreateRow = () => {
     createRow(true);
   };
 
-  // 字段操作
   const handleFieldPress = (field: Field) => {
     console.log("Field press:", field);
   };
@@ -70,15 +78,16 @@ export const MobileGridPage: React.FC<Props> = ({
     console.log("Create field");
   };
 
-  // Excel 导入成功回调
-  const handleExcelImport = (importedFields: any[], importedRows: any[]) => {
-    console.log(
-      "导入的数据:",
-      importedFields.length,
-      "列,",
-      importedRows.length,
-      "行",
-    );
+  const handleExcelImport = async (importedFields: any[], importedRows: any[]) => {
+    const store = useGridStore.getState();
+    if (store.currentGridId) {
+      try {
+        await store.importGridData(importedFields, importedRows);
+      } catch (err) {
+        console.error('导入持久化失败:', err);
+        Alert.alert('导入失败', '数据保存到本地数据库时出错');
+      }
+    }
   };
 
   if (isLoading) {
@@ -91,7 +100,6 @@ export const MobileGridPage: React.FC<Props> = ({
     );
   }
 
-  // 计算内容宽度
   const visibleFields = fields.filter((f) => isFieldVisible(f.visibility));
   const contentWidth =
     (visibleFields.length + 1) * 200 + GridSize.horizontalHeaderPadding * 2;
@@ -101,9 +109,16 @@ export const MobileGridPage: React.FC<Props> = ({
       <View className="flex-1 bg-white">
         {/* 固定顶部：工具栏 */}
         <View className="flex-row items-center justify-between px-4 py-3 border-b border-[#e0e0e0]">
-          <Text className="text-[17px] font-semibold text-[#333]">
-            {view.name}
-          </Text>
+          <View className="flex-row items-center flex-1">
+            {showBackButton && (
+              <TouchableOpacity onPress={() => router.back()} className="mr-2" activeOpacity={0.7}>
+                <Ionicons name="chevron-back" size={24} color="#333" />
+              </TouchableOpacity>
+            )}
+            <Text className="text-[17px] font-semibold text-[#333]" numberOfLines={1}>
+              {view.name}
+            </Text>
+          </View>
           <GridToolbar
             onFilterPress={() => console.log("Filter")}
             onSortPress={() => console.log("Sort")}
@@ -122,32 +137,67 @@ export const MobileGridPage: React.FC<Props> = ({
           contentContainerStyle={{ width: contentWidth }}
         >
           <View className="flex-1">
-            {/* 表头字段列表 */}
+            {/* 表头字段列表 - 对应 AppFlowy MobileGridHeader + MobileFieldButton */}
             <View className="flex-row items-center">
               <View style={{ width: GridSize.horizontalHeaderPadding }} />
-              {visibleFields.map((field, index) => (
-                <TouchableOpacity
-                  key={field.id}
-                  onPress={() => handleFieldPress(field)}
-                  className={`w-[200px] px-3 py-[14px] bg-transparent border-t border-r border-b border-[#e0e0e0] ${index === 0 ? "rounded-tl-3xl border-l border-[#e0e0e0]" : ""}`}
-                >
-                  <Text className="text-[15px] text-[#333]" numberOfLines={1}>
-                    {field.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {visibleFields.map((field, index) => {
+                const iconColor = getFieldColor(field.type);
+                const iconName = getFieldIcon(field.type);
+                return (
+                  <TouchableOpacity
+                    key={field.id}
+                    onPress={() => handleFieldPress(field)}
+                    style={{
+                      width: 200,
+                      paddingHorizontal: 12,
+                      paddingVertical: 14,
+                      backgroundColor: "transparent",
+                      borderTopWidth: 1,
+                      borderTopColor: "#e0e0e0",
+                      borderRightWidth: 1,
+                      borderRightColor: "#e0e0e0",
+                      borderBottomWidth: 1,
+                      borderBottomColor: "#e0e0e0",
+                      ...(index === 0 ? {
+                        borderTopLeftRadius: 24,
+                        borderLeftWidth: 1,
+                        borderLeftColor: "#e0e0e0",
+                      } : {}),
+                    }}
+                  >
+                    <View className="flex-row items-center gap-1.5">
+                      <Ionicons name={iconName as any} size={16} color={iconColor} />
+                      <Text className="text-[15px] text-[#333]" numberOfLines={1}>
+                        {field.name}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+              {/* 新建属性按钮 */}
               <TouchableOpacity
-                className="flex-row items-center justify-start px-3 py-[14px] gap-2 w-[200px] bg-transparent rounded-tr-3xl border-t border-r border-b border-[#e0e0e0]"
+                style={{
+                  width: 200,
+                  paddingHorizontal: 12,
+                  paddingVertical: 14,
+                  backgroundColor: "transparent",
+                  borderTopRightRadius: 24,
+                  borderTopWidth: 1,
+                  borderTopColor: "#e0e0e0",
+                  borderRightWidth: 1,
+                  borderRightColor: "#e0e0e0",
+                  borderBottomWidth: 1,
+                  borderBottomColor: "#e0e0e0",
+                }}
                 onPress={handleCreateField}
                 activeOpacity={0.7}
               >
-                <Ionicons name="add" size={18} color="#000" />
-                <Text
-                  className="text-[15px] font-medium text-black flex-shrink"
-                  numberOfLines={1}
-                >
-                  新建属性
-                </Text>
+                <View className="flex-row items-center gap-2">
+                  <Ionicons name="add" size={18} color="#667085" />
+                  <Text className="text-[15px] text-[#667085]" numberOfLines={1}>
+                    新建属性
+                  </Text>
+                </View>
               </TouchableOpacity>
             </View>
 
@@ -162,17 +212,34 @@ export const MobileGridPage: React.FC<Props> = ({
             ))}
 
             {/* 新建行按钮 - 对应 AppFlowy _AddRowButton */}
-            <View className="flex-row items-center mb-2">
+            {/* 底部间距 100px - 对应 AppFlowy GridSize.footerContentInsets，避免被 FAB 遮挡 */}
+            <View className="flex-row items-center" style={{ marginBottom: 100 }}>
               <View style={{ width: GridSize.horizontalHeaderPadding }} />
               <TouchableOpacity
-                className="flex-1 flex-row items-center justify-start px-5 py-[14px] gap-3 h-[54px] bg-white rounded-bl-3xl rounded-br-3xl border-x border-b border-[#e0e0e0]"
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "flex-start",
+                  paddingHorizontal: 20,
+                  paddingVertical: 14,
+                  gap: 12,
+                  height: 54,
+                  backgroundColor: "#fff",
+                  borderBottomLeftRadius: 24,
+                  borderBottomRightRadius: 24,
+                  borderLeftWidth: 1,
+                  borderLeftColor: "#e0e0e0",
+                  borderRightWidth: 1,
+                  borderRightColor: "#e0e0e0",
+                  borderBottomWidth: 1,
+                  borderBottomColor: "#e0e0e0",
+                }}
                 onPress={handleCreateRow}
                 activeOpacity={0.7}
               >
-                <Ionicons name="add" size={18} color="#666" />
-                <Text className="text-[15px] text-[#666] font-medium">
-                  新建行
-                </Text>
+                <Ionicons name="add" size={18} color="#667085" />
+                <Text className="text-[15px] text-[#667085]">新建行</Text>
               </TouchableOpacity>
               <View style={{ width: GridSize.horizontalHeaderPadding }} />
             </View>
@@ -183,7 +250,7 @@ export const MobileGridPage: React.FC<Props> = ({
         {!shrinkWrap && (
           <MobileGridFab
             onOpenFirstRow={handleOpenFirstRow}
-            onCreateRow={handleCreateRow}
+            onCreateRow={handleFabCreateRow}
           />
         )}
 

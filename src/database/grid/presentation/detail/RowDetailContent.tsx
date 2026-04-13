@@ -60,9 +60,10 @@ export const RowDetailContent: React.FC<Props> = ({ rowId }) => {
   // 对应 AppFlowy: fieldType → context.push(MobileNewPropertyScreen)
   const handleFieldTypeSelect = (type: FieldType) => {
     setShowFieldTypeGrid(false);
+    const gridId = useGridStore.getState().currentGridId;
     router.push({
-      pathname: '/new-property',
-      params: { fieldTypeId: String(type) },
+      pathname: '/grid/[id]/new-property',
+      params: { id: gridId || '', fieldTypeId: String(type) },
     });
   };
 

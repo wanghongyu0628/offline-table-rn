@@ -89,6 +89,16 @@ export interface Row {
   cover?: RowCover;
 }
 
+// 数据库（Grid）实体
+export interface Grid {
+  id: string;
+  name: string;
+  icon: string;
+  createdAt: number;
+  modifiedAt: number;
+  sortOrder: number;
+}
+
 export interface DatabaseView {
   id: string;
   name: string;

@@ -1,8 +1,12 @@
-// SQLite 数据库服务 - 本地持久化存储
+// SQLite 数据库服务 - 本地持久化存储（多 Grid 支持）
 import * as SQLite from 'expo-sqlite';
-import { Field, Row, Cell, FieldType } from '@/types/database';
+import { Field, Grid, Row, Cell, FieldType, RowCover, SelectOption, FieldVisibility } from '@/types/database';
 
 const DB_NAME = 'offline_grid.db';
+
+// 唯一 ID 计数器（避免 Date.now() 快速循环产生重复 ID）
+let _idCounter = 0;
+const uniqueId = (prefix: string) => `${prefix}_${Date.now()}_${++_idCounter}`;
 
 // 获取数据库实例
 const getDatabase = async () => {
@@ -13,126 +17,235 @@ const getDatabase = async () => {
 export const initDatabase = async () => {
   const db = await getDatabase();
 
-  // 创建字段表
+  await db.execAsync('PRAGMA foreign_keys = ON;');
+  await db.execAsync('PRAGMA journal_mode = WAL;');
+
   await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS grids (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      icon TEXT DEFAULT 'grid-outline',
+      created_at INTEGER NOT NULL,
+      modified_at INTEGER NOT NULL,
+      sort_order INTEGER DEFAULT 0
+    );
+
     CREATE TABLE IF NOT EXISTS fields (
       id TEXT PRIMARY KEY,
+      grid_id TEXT NOT NULL,
       name TEXT NOT NULL,
       type INTEGER NOT NULL,
       is_primary INTEGER DEFAULT 0,
       visibility INTEGER DEFAULT 0,
-      created_at INTEGER DEFAULT (strftime('%s', 's') * 1000),
-      field_order INTEGER DEFAULT 0
+      created_at INTEGER,
+      field_order INTEGER DEFAULT 0,
+      options TEXT,
+      number_format TEXT,
+      date_format TEXT,
+      time_format TEXT,
+      include_time INTEGER DEFAULT 0,
+      FOREIGN KEY (grid_id) REFERENCES grids(id) ON DELETE CASCADE
     );
-  `);
 
-  // 创建行表
-  await db.execAsync(`
     CREATE TABLE IF NOT EXISTS rows (
       id TEXT PRIMARY KEY,
-      created_at INTEGER DEFAULT (strftime('%s', 's') * 1000),
-      modified_at INTEGER DEFAULT (strftime('%s', 's') * 1000),
+      grid_id TEXT NOT NULL,
+      created_at INTEGER,
+      modified_at INTEGER,
       height INTEGER DEFAULT 52,
       visibility INTEGER DEFAULT 1,
-      row_order INTEGER DEFAULT 0
+      row_order INTEGER DEFAULT 0,
+      cover_type TEXT,
+      cover_data TEXT,
+      FOREIGN KEY (grid_id) REFERENCES grids(id) ON DELETE CASCADE
     );
-  `);
 
-  // 创建单元格表
-  await db.execAsync(`
     CREATE TABLE IF NOT EXISTS cells (
       id TEXT PRIMARY KEY,
+      grid_id TEXT NOT NULL,
       row_id TEXT NOT NULL,
       field_id TEXT NOT NULL,
       value TEXT,
       data_type TEXT DEFAULT 'text',
-      FOREIGN KEY (row_id) REFERENCES rows (id) ON DELETE CASCADE,
-      FOREIGN KEY (field_id) REFERENCES fields (id) ON DELETE CASCADE
+      FOREIGN KEY (grid_id) REFERENCES grids(id) ON DELETE CASCADE,
+      FOREIGN KEY (row_id) REFERENCES rows(id) ON DELETE CASCADE,
+      FOREIGN KEY (field_id) REFERENCES fields(id) ON DELETE CASCADE
     );
-  `);
 
-  // 创建索引
-  await db.execAsync(`
+    CREATE INDEX IF NOT EXISTS idx_fields_grid_id ON fields(grid_id);
+    CREATE INDEX IF NOT EXISTS idx_rows_grid_id ON rows(grid_id);
+    CREATE INDEX IF NOT EXISTS idx_cells_grid_id ON cells(grid_id);
     CREATE INDEX IF NOT EXISTS idx_cells_row_id ON cells(row_id);
     CREATE INDEX IF NOT EXISTS idx_cells_field_id ON cells(field_id);
+    CREATE INDEX IF NOT EXISTS idx_grids_sort_order ON grids(sort_order);
   `);
+};
+
+// ===== Grid 操作 =====
+
+export const createGrid = async (name: string, icon: string = 'grid-outline'): Promise<Grid> => {
+  const db = await getDatabase();
+  const id = uniqueId('grid');
+  const now = Date.now();
+
+  const result = await db.getFirstAsync<any>('SELECT MAX(sort_order) as max_order FROM grids');
+  const sortOrder = (result?.max_order || 0) + 1;
+
+  await db.runAsync(
+    'INSERT INTO grids (id, name, icon, created_at, modified_at, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+    [id, name, icon, now, now, sortOrder]
+  );
+
+  return { id, name, icon, createdAt: now, modifiedAt: now, sortOrder };
+};
+
+export const getAllGrids = async (): Promise<Grid[]> => {
+  const db = await getDatabase();
+  const grids = await db.getAllAsync<any>(
+    'SELECT * FROM grids ORDER BY sort_order ASC'
+  );
+  return grids.map((g) => ({
+    id: g.id,
+    name: g.name,
+    icon: g.icon || 'grid-outline',
+    createdAt: g.created_at,
+    modifiedAt: g.modified_at,
+    sortOrder: g.sort_order,
+  }));
+};
+
+export const getGrid = async (id: string): Promise<Grid | null> => {
+  const db = await getDatabase();
+  const g = await db.getFirstAsync<any>('SELECT * FROM grids WHERE id = ?', [id]);
+  if (!g) return null;
+  return {
+    id: g.id,
+    name: g.name,
+    icon: g.icon || 'grid-outline',
+    createdAt: g.created_at,
+    modifiedAt: g.modified_at,
+    sortOrder: g.sort_order,
+  };
+};
+
+export const updateGrid = async (id: string, name: string): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync(
+    'UPDATE grids SET name = ?, modified_at = ? WHERE id = ?',
+    [name, Date.now(), id]
+  );
+};
+
+export const deleteGrid = async (id: string): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync('DELETE FROM grids WHERE id = ?', [id]);
+};
+
+// ===== 一次性加载 Grid 数据 =====
+
+export const loadGridData = async (gridId: string): Promise<{ fields: Field[]; rows: Row[] }> => {
+  const [fields, rows] = await Promise.all([getFields(gridId), getRows(gridId)]);
+  return { fields, rows };
 };
 
 // ===== 字段操作 =====
 
-// 获取所有字段
-export const getFields = async (): Promise<Field[]> => {
+export const getFields = async (gridId: string): Promise<Field[]> => {
   const db = await getDatabase();
   const fields = await db.getAllAsync<any>(
-    'SELECT * FROM fields ORDER BY field_order ASC'
+    'SELECT * FROM fields WHERE grid_id = ? ORDER BY field_order ASC',
+    [gridId]
   );
 
   return fields.map((f) => ({
     id: f.id,
     name: f.name,
     type: f.type as FieldType,
-    visibility: f.visibility,
+    visibility: (f.visibility ?? 0) as FieldVisibility,
     isPrimary: f.is_primary === 1,
+    options: f.options ? JSON.parse(f.options) : undefined,
+    numberFormat: f.number_format || undefined,
+    dateFormat: f.date_format || undefined,
+    timeFormat: f.time_format || undefined,
+    includeTime: f.include_time === 1 ? true : undefined,
   }));
 };
 
-// 创建字段
 export const createField = async (
+  gridId: string,
   name: string,
   type: FieldType,
-  isPrimary: boolean = false
+  isPrimary: boolean = false,
+  extra?: Partial<Pick<Field, 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>,
+  existingId?: string
 ): Promise<Field> => {
   const db = await getDatabase();
-  const id = `field_${Date.now()}`;
+  const id = existingId || uniqueId('field');
+  const now = Date.now();
 
-  // 获取当前最大 order
   const result = await db.getFirstAsync<any>(
-    'SELECT MAX(field_order) as max_order FROM fields'
+    'SELECT MAX(field_order) as max_order FROM fields WHERE grid_id = ?',
+    [gridId]
   );
   const order = (result?.max_order || 0) + 1;
 
   await db.runAsync(
-    'INSERT INTO fields (id, name, type, is_primary, field_order) VALUES (?, ?, ?, ?, ?)',
-    [id, name, type, isPrimary ? 1 : 0, order]
+    `INSERT INTO fields (id, grid_id, name, type, is_primary, visibility, created_at, field_order, options, number_format, date_format, time_format, include_time)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id, gridId, name, type, isPrimary ? 1 : 0, FieldVisibility.AlwaysShown,
+      now, order,
+      extra?.options ? JSON.stringify(extra.options) : null,
+      extra?.numberFormat || null,
+      extra?.dateFormat || null,
+      extra?.timeFormat || null,
+      extra?.includeTime ? 1 : 0,
+    ]
   );
 
   return {
     id,
     name,
     type,
-    visibility: 0,
+    visibility: FieldVisibility.AlwaysShown,
     isPrimary,
+    ...extra,
   };
 };
 
-// 更新字段
 export const updateField = async (
+  gridId: string,
   fieldId: string,
-  name: string
+  updates: Partial<Pick<Field, 'name' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>
 ): Promise<void> => {
   const db = await getDatabase();
-  await db.runAsync('UPDATE fields SET name = ? WHERE id = ?', [name, fieldId]);
+  const setClauses: string[] = [];
+  const values: any[] = [];
+
+  if (updates.name !== undefined) { setClauses.push('name = ?'); values.push(updates.name); }
+  if (updates.options !== undefined) { setClauses.push('options = ?'); values.push(JSON.stringify(updates.options)); }
+  if (updates.numberFormat !== undefined) { setClauses.push('number_format = ?'); values.push(updates.numberFormat); }
+  if (updates.dateFormat !== undefined) { setClauses.push('date_format = ?'); values.push(updates.dateFormat); }
+  if (updates.timeFormat !== undefined) { setClauses.push('time_format = ?'); values.push(updates.timeFormat); }
+  if (updates.includeTime !== undefined) { setClauses.push('include_time = ?'); values.push(updates.includeTime ? 1 : 0); }
+
+  if (setClauses.length === 0) return;
+
+  values.push(fieldId);
+  await db.runAsync(`UPDATE fields SET ${setClauses.join(', ')} WHERE id = ?`, values);
 };
 
-// 删除字段
-export const deleteField = async (fieldId: string): Promise<void> => {
+export const deleteField = async (gridId: string, fieldId: string): Promise<void> => {
   const db = await getDatabase();
-  await db.runAsync('DELETE FROM fields WHERE id = ?', [fieldId]);
+  await db.runAsync('DELETE FROM fields WHERE id = ? AND grid_id = ?', [fieldId, gridId]);
 };
 
-// 重排序字段
-export const reorderFields = async (
-  fieldIds: string[]
-): Promise<void> => {
+export const reorderFields = async (gridId: string, fieldIds: string[]): Promise<void> => {
   const db = await getDatabase();
   await db.execAsync('BEGIN TRANSACTION');
-
   try {
     for (let i = 0; i < fieldIds.length; i++) {
-      await db.runAsync('UPDATE fields SET field_order = ? WHERE id = ?', [
-        i,
-        fieldIds[i],
-      ]);
+      await db.runAsync('UPDATE fields SET field_order = ? WHERE id = ? AND grid_id = ?', [i, fieldIds[i], gridId]);
     }
     await db.execAsync('COMMIT');
   } catch (error) {
@@ -143,46 +256,26 @@ export const reorderFields = async (
 
 // ===== 行操作 =====
 
-// 获取所有行
-export const getRows = async (): Promise<Row[]> => {
+export const getRows = async (gridId: string): Promise<Row[]> => {
   const db = await getDatabase();
   const rows = await db.getAllAsync<any>(
-    'SELECT * FROM rows ORDER BY row_order ASC'
+    'SELECT * FROM rows WHERE grid_id = ? ORDER BY row_order ASC',
+    [gridId]
   );
 
   const result: Row[] = [];
 
   for (const row of rows) {
-    // 获取该行的所有单元格
     const cells = await db.getAllAsync<any>(
       'SELECT * FROM cells WHERE row_id = ?',
       [row.id]
     );
 
     const cellMap = new Map<string, Cell>();
-
     for (const cell of cells) {
-      let value: any = cell.value;
-
-      // 根据类型解析值
-      switch (cell.data_type) {
-        case 'number':
-          value = parseFloat(value);
-          break;
-        case 'boolean':
-          value = value === 'true';
-          break;
-        case 'json':
-          value = JSON.parse(value);
-          break;
-        default:
-          // text 类型保持原样
-          break;
-      }
-
       cellMap.set(cell.field_id, {
         fieldId: cell.field_id,
-        value,
+        value: deserializeValue(cell.value, cell.data_type),
       });
     }
 
@@ -193,41 +286,40 @@ export const getRows = async (): Promise<Row[]> => {
       modifiedAt: row.modified_at,
       height: row.height,
       visibility: row.visibility === 1,
+      cover: row.cover_type ? { coverType: row.cover_type, data: row.cover_data } : undefined,
     });
   }
 
   return result;
 };
 
-// 创建行
 export const createRow = async (
-  cells: Map<string, Cell>
+  gridId: string,
+  cells: Map<string, Cell>,
+  existingId?: string
 ): Promise<Row> => {
   const db = await getDatabase();
-  const id = `row_${Date.now()}`;
+  const id = existingId || uniqueId('row');
   const now = Date.now();
 
-  // 获取当前最大 order
   const result = await db.getFirstAsync<any>(
-    'SELECT MAX(row_order) as max_order FROM rows'
+    'SELECT MAX(row_order) as max_order FROM rows WHERE grid_id = ?',
+    [gridId]
   );
   const order = (result?.max_order || 0) + 1;
 
-  // 插入行
   await db.runAsync(
-    'INSERT INTO rows (id, created_at, modified_at, row_order) VALUES (?, ?, ?, ?)',
-    [id, now, now, order]
+    'INSERT INTO rows (id, grid_id, created_at, modified_at, row_order) VALUES (?, ?, ?, ?, ?)',
+    [id, gridId, now, now, order]
   );
 
-  // 插入单元格
   for (const [fieldId, cell] of cells.entries()) {
     const cellId = `cell_${id}_${fieldId}`;
     const dataType = getDataType(cell.value);
     const serializedValue = serializeValue(cell.value);
-
     await db.runAsync(
-      'INSERT INTO cells (id, row_id, field_id, value, data_type) VALUES (?, ?, ?, ?, ?)',
-      [cellId, id, fieldId, serializedValue, dataType]
+      'INSERT INTO cells (id, grid_id, row_id, field_id, value, data_type) VALUES (?, ?, ?, ?, ?, ?)',
+      [cellId, gridId, id, fieldId, serializedValue, dataType]
     );
   }
 
@@ -241,18 +333,16 @@ export const createRow = async (
   };
 };
 
-// 更新行
 export const updateRow = async (
+  gridId: string,
   rowId: string,
   cells: Map<string, Cell>
 ): Promise<void> => {
   const db = await getDatabase();
   const now = Date.now();
 
-  // 更新修改时间
-  await db.runAsync('UPDATE rows SET modified_at = ? WHERE id = ?', [now, rowId]);
+  await db.runAsync('UPDATE rows SET modified_at = ? WHERE id = ? AND grid_id = ?', [now, rowId, gridId]);
 
-  // 更新或插入单元格
   for (const [fieldId, cell] of cells.entries()) {
     const existingCell = await db.getFirstAsync<any>(
       'SELECT id FROM cells WHERE row_id = ? AND field_id = ?',
@@ -270,30 +360,68 @@ export const updateRow = async (
     } else {
       const cellId = `cell_${rowId}_${fieldId}`;
       await db.runAsync(
-        'INSERT INTO cells (id, row_id, field_id, value, data_type) VALUES (?, ?, ?, ?, ?)',
-        [cellId, rowId, fieldId, serializedValue, dataType]
+        'INSERT INTO cells (id, grid_id, row_id, field_id, value, data_type) VALUES (?, ?, ?, ?, ?, ?)',
+        [cellId, gridId, rowId, fieldId, serializedValue, dataType]
       );
     }
   }
 };
 
-// 删除行
-export const deleteRow = async (rowId: string): Promise<void> => {
+export const updateCell = async (
+  gridId: string,
+  rowId: string,
+  fieldId: string,
+  value: any
+): Promise<void> => {
   const db = await getDatabase();
-  await db.runAsync('DELETE FROM rows WHERE id = ?', [rowId]);
+  const now = Date.now();
+  const dataType = getDataType(value);
+  const serializedValue = serializeValue(value);
+
+  await db.runAsync('UPDATE rows SET modified_at = ? WHERE id = ? AND grid_id = ?', [now, rowId, gridId]);
+
+  const existingCell = await db.getFirstAsync<any>(
+    'SELECT id FROM cells WHERE row_id = ? AND field_id = ?',
+    [rowId, fieldId]
+  );
+
+  if (existingCell) {
+    await db.runAsync(
+      'UPDATE cells SET value = ?, data_type = ? WHERE row_id = ? AND field_id = ?',
+      [serializedValue, dataType, rowId, fieldId]
+    );
+  } else {
+    const cellId = `cell_${rowId}_${fieldId}`;
+    await db.runAsync(
+      'INSERT INTO cells (id, grid_id, row_id, field_id, value, data_type) VALUES (?, ?, ?, ?, ?, ?)',
+      [cellId, gridId, rowId, fieldId, serializedValue, dataType]
+    );
+  }
 };
 
-// 重排序行
-export const reorderRows = async (rowIds: string[]): Promise<void> => {
+export const updateRowCover = async (
+  gridId: string,
+  rowId: string,
+  cover: RowCover | null
+): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync(
+    'UPDATE rows SET cover_type = ?, cover_data = ?, modified_at = ? WHERE id = ? AND grid_id = ?',
+    [cover?.coverType ?? null, cover?.data ?? null, Date.now(), rowId, gridId]
+  );
+};
+
+export const deleteRow = async (gridId: string, rowId: string): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync('DELETE FROM rows WHERE id = ? AND grid_id = ?', [rowId, gridId]);
+};
+
+export const reorderRows = async (gridId: string, rowIds: string[]): Promise<void> => {
   const db = await getDatabase();
   await db.execAsync('BEGIN TRANSACTION');
-
   try {
     for (let i = 0; i < rowIds.length; i++) {
-      await db.runAsync('UPDATE rows SET row_order = ? WHERE id = ?', [
-        i,
-        rowIds[i],
-      ]);
+      await db.runAsync('UPDATE rows SET row_order = ? WHERE id = ? AND grid_id = ?', [i, rowIds[i], gridId]);
     }
     await db.execAsync('COMMIT');
   } catch (error) {
@@ -304,27 +432,51 @@ export const reorderRows = async (rowIds: string[]): Promise<void> => {
 
 // ===== 工具函数 =====
 
-// 获取数据类型
 const getDataType = (value: any): string => {
   if (typeof value === 'number') return 'number';
   if (typeof value === 'boolean') return 'boolean';
-  if (Array.isArray(value) || typeof value === 'object') return 'json';
+  if (Array.isArray(value) || (typeof value === 'object' && value !== null)) return 'json';
   return 'text';
 };
 
-// 序列化值
 const serializeValue = (value: any): string => {
   if (value === null || value === undefined) return '';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 };
 
-// 清空数据库（用于测试或重置）
+const deserializeValue = (value: string | null, dataType: string): any => {
+  if (value === null || value === undefined) return '';
+  switch (dataType) {
+    case 'number': return parseFloat(value);
+    case 'boolean': return value === 'true';
+    case 'json': {
+      try { return JSON.parse(value); } catch { return value; }
+    }
+    default: return value;
+  }
+};
+
+// 清空数据库
 export const clearDatabase = async (): Promise<void> => {
   const db = await getDatabase();
-  await db.execAsync(`
-    DELETE FROM cells;
-    DELETE FROM rows;
-    DELETE FROM fields;
-  `);
+  await db.execAsync('DELETE FROM cells; DELETE FROM rows; DELETE FROM fields; DELETE FROM grids;');
+};
+
+// 清空指定 Grid 的所有数据（fields + rows + cells）
+export const clearGridData = async (gridId: string): Promise<void> => {
+  const db = await getDatabase();
+  // CASCADE 会自动删除关联的 cells，但显式删除更安全
+  await db.runAsync('DELETE FROM fields WHERE grid_id = ?', [gridId]);
+  await db.runAsync('DELETE FROM rows WHERE grid_id = ?', [gridId]);
+};
+
+// 获取 Grid 的行数（用于列表页显示）
+export const getGridRowCount = async (gridId: string): Promise<number> => {
+  const db = await getDatabase();
+  const result = await db.getFirstAsync<any>(
+    'SELECT COUNT(*) as count FROM rows WHERE grid_id = ?',
+    [gridId]
+  );
+  return result?.count || 0;
 };

@@ -130,3 +130,65 @@ src/
 ## Field Types
 
 FieldType enum 定义了 16 种类型（0-15），其中 UI 层已实现的类型编辑器：RichText, Number, DateTime, SingleSelect, MultiSelect, Checkbox, URL, Checklist, LastEditedTime, CreatedTime。
+
+## UI Replication Roadmap
+
+参照 AppFlowy (`../AppFlowy/frontend/appflowy_flutter/lib/`) 逐步复刻其 Database 移动端 UI。
+
+### 参考路径
+- AppFlowy 共享 Database 插件: `../AppFlowy/.../plugins/database/`
+- AppFlowy 移动端专用 UI: `../AppFlowy/.../mobile/presentation/database/`
+- AppFlowy Board 视图: `../AppFlowy/.../plugins/database/board/`
+- AppFlowy Calendar 视图: `../AppFlowy/.../plugins/database/calendar/`
+- AppFlowy Grid 视图: `../AppFlowy/.../plugins/database/grid/`
+
+### Phase 1 - Grid 基础完善
+- [x] MobileGridPage 横向滚动表格
+- [x] GridHeader 列头渲染
+- [x] GridRow 行渲染
+- [x] 基础单元格编辑器（Text/Number/Date/Select/Checkbox）
+- [ ] GridHeader 列头拖拽排序
+- [ ] GridHeader 列头宽度调整（拖拽分隔线）
+- [ ] GridHeader 右键/长按菜单（编辑字段、隐藏字段、排序）
+- [ ] GridRow 行选中高亮
+- [ ] GridRow 左滑删除/复制操作
+- [ ] 新建行按钮修复与位置调整
+
+### Phase 2 - 行详情页
+- [x] MobileRowDetailPage 基础布局
+- [x] 字段类型编辑器（RichText/Number/Date/SingleSelect/MultiSelect/Checkbox）
+- [x] 新建属性编辑器（NewPropertyEditor）
+- [ ] 行详情横向翻页（对应 AppFlowy PageView，FlatList horizontal paging）
+- [ ] 行详情底部翻页指示器
+- [ ] 行详情内文档编辑（对应 AppFlowy RowDocument）
+- [ ] 行封面（CoverPicker）图片选择
+- [ ] 行 Banner 操作按钮完善
+
+### Phase 3 - 过滤与排序
+- [x] FilterTypes 类型定义
+- [x] SortTypes 类型定义
+- [x] MobileFilterBottomSheet 基础结构
+- [x] MobileSortBottomSheet 基础结构
+- [ ] 过滤器完整逻辑（对应 AppFlowy filter_editor_bloc）
+- [ ] 排序完整逻辑（对应 AppFlowy sort_editor_bloc）
+- [ ] 过滤/排序与 Zustand store 联动
+- [ ] 过滤/排序持久化到 SQLite
+
+### Phase 4 - 高级视图
+- [ ] Board 看板视图（对应 AppFlowy BoardBloc + AppFlowyBoard）
+  - [ ] 分组逻辑（GroupController）
+  - [ ] 拖拽排序卡片
+  - [ ] 分组列管理（新增/删除/重命名）
+- [ ] Calendar 日历视图（对应 AppFlowy CalendarBloc）
+  - [ ] 月视图渲染
+  - [ ] 日期事件卡片
+  - [ ] 新建/编辑日程
+- [ ] Tab Bar 多视图切换（对应 AppFlowy DatabaseTabBarBloc）
+
+### Phase 5 - 数据增强
+- [ ] 字段计算（对应 AppFlowy CalculationsController）
+- [ ] 关联字段（Relation field type）
+- [ ] 摘要/翻译字段（对应 AppFlowy AI 集成）
+- [ ] 媒体字段（对应 AppFlowy MediaCell）
+- [ ] Checklist 进度条完善
+- [ ] Excel 导入字段类型自动映射优化

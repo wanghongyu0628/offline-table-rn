@@ -57,13 +57,26 @@ export const CellContainer: React.FC<Props> = ({
     }
   };
 
-  const baseCellClass = `w-[${width}px] min-w-[${width}px] border-r border-b border-[#E0E0E0] justify-center ${isPrimary ? 'border-l border-[#E0E0E0]' : ''}`;
-  const focusedClass = isFocused ? 'border-2 border-[#007AFF]' : '';
+  // 使用 style 替代动态 className（NativeWind 不支持拼接动态值）
+  const cellStyle = {
+    width,
+    minWidth: width,
+    borderRightWidth: 1,
+    borderRightColor: '#E0E0E0',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E0E0',
+    borderLeftWidth: isPrimary ? 1 : 0,
+    borderLeftColor: '#E0E0E0',
+    justifyContent: 'center' as const,
+    ...(isFocused ? {
+      borderWidth: 2,
+      borderColor: '#007AFF',
+    } : {}),
+  };
 
-  // 主字段不响应点击（点击整行打开详情）
   if (isPrimary) {
     return (
-      <View className={`${baseCellClass} ${focusedClass}`}>
+      <View style={cellStyle}>
         {renderCell()}
       </View>
     );
@@ -71,7 +84,7 @@ export const CellContainer: React.FC<Props> = ({
 
   return (
     <TouchableOpacity
-      className={`${baseCellClass} ${focusedClass}`}
+      style={cellStyle}
       onPress={onPress}
       activeOpacity={0.7}
     >

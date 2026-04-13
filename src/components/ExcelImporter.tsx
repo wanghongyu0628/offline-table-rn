@@ -1,4 +1,4 @@
-// Excel 导入导出组件
+// Excel 导入导出组件 - NativeWind 风格
 import React, { useState } from 'react';
 import {
   View,
@@ -7,10 +7,11 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
-  StyleSheet,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Sharing from 'expo-sharing';
 import {
   exportToExcel,
   importFromExcel,
@@ -36,13 +37,27 @@ export const ExcelImporter: React.FC<Props> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [action, setAction] = useState<'import' | 'export' | null>(null);
 
-  // 处理导入
+  // 导入
   const handleImport = async () => {
+    Alert.alert(
+      '导入 Excel',
+      '导入将覆盖当前所有数据，是否继续？',
+      [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '继续',
+          style: 'destructive',
+          onPress: doImport,
+        },
+      ]
+    );
+  };
+
+  const doImport = async () => {
     try {
       setIsProcessing(true);
       setAction('import');
 
-      // 选择文件
       const result = await DocumentPicker.getDocumentAsync({
         type: [
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -53,25 +68,25 @@ export const ExcelImporter: React.FC<Props> = ({
 
       if (result.canceled) {
         setIsProcessing(false);
+        setAction(null);
         return;
       }
 
       const file = result.assets[0];
 
-      // 验证文件类型
       if (!isExcelFile(file.name)) {
-        Alert.alert('错误', '请选择 Excel 文件 (.xlsx 或 .xls)');
+        Alert.alert('错误', '请选择 Excel 文件（.xlsx 或 .xls）');
         setIsProcessing(false);
+        setAction(null);
         return;
       }
 
-      // 导入数据
       const { fields: importedFields, rows: importedRows } =
         await importFromExcel(file.uri);
 
       Alert.alert(
         '导入成功',
-        `已导入 ${importedRows.length} 行数据，共 ${importedFields.length} 列`,
+        `已导入 ${importedRows.length} 行、${importedFields.length} 列`,
         [
           {
             text: '确定',
@@ -91,7 +106,7 @@ export const ExcelImporter: React.FC<Props> = ({
     }
   };
 
-  // 处理导出
+  // 导出
   const handleExport = async () => {
     try {
       setIsProcessing(true);
@@ -100,22 +115,24 @@ export const ExcelImporter: React.FC<Props> = ({
       if (rows.length === 0) {
         Alert.alert('提示', '没有数据可导出');
         setIsProcessing(false);
+        setAction(null);
         return;
       }
 
       const fileName = `export_${Date.now()}.xlsx`;
       const fileUri = await exportToExcel(fields, rows, fileName);
 
-      Alert.alert(
-        '导出成功',
-        `已导出 ${rows.length} 行数据\n文件已保存到: ${fileName}`,
-        [
-          {
-            text: '确定',
-            onPress: () => onClose(),
-          },
-        ]
-      );
+      // 尝试打开系统分享面板
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          dialogTitle: '导出 Excel',
+        });
+      } else {
+        Alert.alert('导出成功', `文件已保存：${fileName}`);
+      }
+
       onClose();
     } catch (error) {
       console.error('导出失败:', error);
@@ -133,59 +150,64 @@ export const ExcelImporter: React.FC<Props> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          {/* 标题 */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Excel 导入/导出</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color="#666" />
+      <View className="flex-1 justify-center items-center bg-black/40 px-6">
+        <View className="bg-white rounded-3xl w-full max-w-[400px] overflow-hidden">
+          {/* 标题栏 */}
+          <View className="flex-row items-center justify-between px-5 pt-5 pb-3">
+            <Text className="text-[18px] font-semibold text-[#333]">Excel 导入/导出</Text>
+            <TouchableOpacity onPress={onClose} className="p-1" activeOpacity={0.7}>
+              <Ionicons name="close" size={22} color="#999" />
             </TouchableOpacity>
           </View>
 
           {/* 统计信息 */}
-          <View style={styles.stats}>
-            <View style={styles.statItem}>
-              <Text style={styles.statLabel}>当前列数</Text>
-              <Text style={styles.statValue}>{fields.length}</Text>
+          <View className="mx-5 mb-5 flex-row rounded-2xl bg-[#f5f5f5] p-4">
+            <View className="flex-1 items-center">
+              <Text className="text-[12px] text-[#999] mb-1">列数</Text>
+              <Text className="text-[24px] font-semibold text-[#007AFF]">{fields.length}</Text>
             </View>
-            <View style={styles.statItem}>
-              <Text style={styles.statLabel}>当前行数</Text>
-              <Text style={styles.statValue}>{rows.length}</Text>
+            <View className="w-px bg-[#e0e0e0]" />
+            <View className="flex-1 items-center">
+              <Text className="text-[12px] text-[#999] mb-1">行数</Text>
+              <Text className="text-[24px] font-semibold text-[#007AFF]">{rows.length}</Text>
             </View>
           </View>
 
           {/* 操作按钮 */}
-          <View style={styles.actions}>
+          <View className="px-5 gap-3">
             <TouchableOpacity
-              style={[styles.button, styles.importButton]}
+              className="flex-row items-center justify-center py-3.5 rounded-2xl bg-[#34C759] gap-3"
               onPress={handleImport}
               disabled={isProcessing}
+              activeOpacity={0.8}
             >
-              <Ionicons name="download-outline" size={24} color="#fff" />
-              <Text style={styles.buttonText}>导入 Excel</Text>
+              <Ionicons name="download-outline" size={22} color="#fff" />
+              <Text className="text-[16px] font-medium text-white">导入 Excel</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.button, styles.exportButton]}
+              className={`flex-row items-center justify-center py-3.5 rounded-2xl gap-3 ${
+                rows.length === 0 ? 'bg-[#B0C4DE]' : 'bg-[#007AFF]'
+              }`}
               onPress={handleExport}
               disabled={isProcessing || rows.length === 0}
+              activeOpacity={0.8}
             >
-              <Ionicons name="cloud-upload-outline" size={24} color="#fff" />
-              <Text style={styles.buttonText}>导出 Excel</Text>
+              <Ionicons name="share-outline" size={22} color="#fff" />
+              <Text className="text-[16px] font-medium text-white">导出并分享</Text>
             </TouchableOpacity>
           </View>
 
-          {/* 说明文本 */}
-          <Text style={styles.hint}>
-            导入将会覆盖当前数据，请谨慎操作
+          {/* 说明 */}
+          <Text className="px-5 pt-4 pb-5 text-[12px] text-[#999] text-center">
+            导入将覆盖当前所有数据
           </Text>
 
-          {/* 加载指示器 */}
+          {/* 加载层 */}
           {isProcessing && (
-            <View style={styles.loadingOverlay}>
+            <View className="absolute inset-0 bg-white/90 rounded-3xl items-center justify-center">
               <ActivityIndicator size="large" color="#007AFF" />
-              <Text style={styles.loadingText}>
+              <Text className="mt-3 text-[14px] text-[#666]">
                 {action === 'import' ? '正在导入...' : '正在导出...'}
               </Text>
             </View>
@@ -195,94 +217,3 @@ export const ExcelImporter: React.FC<Props> = ({
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  container: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
-    width: '90%',
-    maxWidth: 400,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#000',
-  },
-  closeButton: {
-    padding: 4,
-  },
-  stats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 16,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    marginBottom: 20,
-  },
-  statItem: {
-    alignItems: 'center',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#666',
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: '#007AFF',
-  },
-  actions: {
-    gap: 12,
-  },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: 12,
-    gap: 12,
-  },
-  importButton: {
-    backgroundColor: '#34C759',
-  },
-  exportButton: {
-    backgroundColor: '#007AFF',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  hint: {
-    marginTop: 16,
-    fontSize: 12,
-    color: '#999',
-    textAlign: 'center',
-  },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 16,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: '#666',
-  },
-});
