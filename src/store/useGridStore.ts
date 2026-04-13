@@ -31,7 +31,7 @@ interface GridStore {
   reorderRow: (fromIndex: number, toIndex: number) => void;
   createField: (name: string, type: FieldType, extra?: Partial<Pick<Field, 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>) => void;
   deleteField: (fieldId: string) => void;
-  updateField: (fieldId: string, updates: Partial<Pick<Field, 'name' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>) => void;
+  updateField: (fieldId: string, updates: Partial<Pick<Field, 'name' | 'type' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime' | 'visibility'>>) => void;
   toggleFieldVisibility: (fieldId: string) => void;
   reorderField: (fromIndex: number, toIndex: number) => void;
   updateCover: (rowId: string, cover: RowCover) => void;
@@ -142,7 +142,7 @@ export const useGridStore = create<GridStore>((set, get) => ({
       visibility: true,
     };
 
-    set((state) => ({ rows: [newRow, ...state.rows] }));
+    set((state) => ({ rows: [...state.rows, newRow] }));
 
     // 持久化到 DB（传入同一 ID 保证内存与 DB 一致）
     db.createRow(currentGridId, cells, id).catch((err) =>
@@ -241,7 +241,7 @@ export const useGridStore = create<GridStore>((set, get) => ({
     }
   },
 
-  updateField: (fieldId: string, updates: Partial<Pick<Field, 'name' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>) => {
+  updateField: (fieldId: string, updates: Partial<Pick<Field, 'name' | 'type' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>) => {
     const { currentGridId } = get();
     set((state) => ({
       fields: state.fields.map((field) =>
@@ -256,6 +256,7 @@ export const useGridStore = create<GridStore>((set, get) => ({
   },
 
   toggleFieldVisibility: (fieldId: string) => {
+    const { currentGridId } = get();
     set((state) => ({
       fields: state.fields.map((field) => {
         if (field.id === fieldId && !field.isPrimary) {
@@ -268,6 +269,14 @@ export const useGridStore = create<GridStore>((set, get) => ({
         return field;
       }),
     }));
+    if (currentGridId) {
+      const field = get().fields.find((f) => f.id === fieldId);
+      if (field) {
+        db.updateField(currentGridId, fieldId, { visibility: field.visibility }).catch((err) =>
+          console.error('更新字段可见性失败:', err)
+        );
+      }
+    }
   },
 
   reorderField: (fromIndex: number, toIndex: number) => {

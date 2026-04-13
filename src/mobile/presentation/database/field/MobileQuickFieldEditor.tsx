@@ -21,6 +21,7 @@ interface Props {
   onInsertRight: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onRename?: (name: string) => void;
 }
 
 export const MobileQuickFieldEditor: React.FC<Props> = ({
@@ -33,6 +34,7 @@ export const MobileQuickFieldEditor: React.FC<Props> = ({
   onInsertRight,
   onDuplicate,
   onDelete,
+  onRename,
 }) => {
   const [fieldName, setFieldName] = useState(field.name);
 
@@ -88,6 +90,11 @@ export const MobileQuickFieldEditor: React.FC<Props> = ({
               style={styles.fieldNameInput}
               value={fieldName}
               onChangeText={setFieldName}
+              onEndEditing={() => {
+                if (onRename && fieldName.trim() && fieldName !== field.name) {
+                  onRename(fieldName.trim());
+                }
+              }}
               placeholder="字段名称"
               placeholderTextColor="#999"
             />

@@ -216,18 +216,20 @@ export const createField = async (
 export const updateField = async (
   gridId: string,
   fieldId: string,
-  updates: Partial<Pick<Field, 'name' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>
+  updates: Partial<Pick<Field, 'name' | 'type' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime' | 'visibility'>>
 ): Promise<void> => {
   const db = await getDatabase();
   const setClauses: string[] = [];
   const values: any[] = [];
 
   if (updates.name !== undefined) { setClauses.push('name = ?'); values.push(updates.name); }
+  if (updates.type !== undefined) { setClauses.push('type = ?'); values.push(updates.type); }
   if (updates.options !== undefined) { setClauses.push('options = ?'); values.push(JSON.stringify(updates.options)); }
   if (updates.numberFormat !== undefined) { setClauses.push('number_format = ?'); values.push(updates.numberFormat); }
   if (updates.dateFormat !== undefined) { setClauses.push('date_format = ?'); values.push(updates.dateFormat); }
   if (updates.timeFormat !== undefined) { setClauses.push('time_format = ?'); values.push(updates.timeFormat); }
   if (updates.includeTime !== undefined) { setClauses.push('include_time = ?'); values.push(updates.includeTime ? 1 : 0); }
+  if (updates.visibility !== undefined) { setClauses.push('visibility = ?'); values.push(updates.visibility); }
 
   if (setClauses.length === 0) return;
 

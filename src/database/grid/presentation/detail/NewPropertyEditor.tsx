@@ -1,9 +1,10 @@
-// 新建属性编辑器 - 对应 AppFlowy 的 MobileNewPropertyScreen
+// 属性编辑器 - 对应 AppFlowy 的 MobileNewPropertyScreen / MobileEditPropertyScreen
 // 全屏页面：导航栏 + 名称输入 + 类型切换 + 类型专属配置
+// 支持新建模式和编辑模式
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FieldType } from '@/types/database';
+import { Field, FieldType, SelectOption } from '@/types/database';
 import { getFieldIcon, getFieldColor } from '../widgets/cell/fieldIcon';
 import { FieldTypeGrid } from './FieldTypeGrid';
 
@@ -70,36 +71,58 @@ const TIME_FORMATS = [
   { id: '24h', label: '24 小时制' },
 ];
 
-// Select 选项类型
-interface SelectOption {
-  id: string;
+// 保存数据结构
+export interface PropertySaveData {
   name: string;
-  color: string;
+  type: FieldType;
+  numberFormat?: string;
+  dateFormat?: string;
+  timeFormat?: string;
+  includeTime?: boolean;
+  options?: SelectOption[];
 }
 
 // --- 主组件 ---
 interface Props {
   initialType: FieldType;
-  onSave: (name: string, type: FieldType) => void;
+  existingField?: Field;
+  onSave: (data: PropertySaveData) => void;
   onCancel: () => void;
 }
 
 export const NewPropertyEditor: React.FC<Props> = ({
   initialType,
+  existingField,
   onSave,
   onCancel,
 }) => {
-  const [selectedType, setSelectedType] = useState<FieldType>(initialType);
-  const [name, setName] = useState(FIELD_TYPE_LABELS[initialType] || '属性');
-  const [isFieldNameChanged, setIsFieldNameChanged] = useState(false);
+  const isEditMode = !!existingField;
+
+  const [selectedType, setSelectedType] = useState<FieldType>(
+    existingField?.type ?? initialType
+  );
+  const [name, setName] = useState(
+    existingField?.name ?? FIELD_TYPE_LABELS[initialType] ?? '属性'
+  );
+  const [isFieldNameChanged, setIsFieldNameChanged] = useState(!!existingField);
   const [showTypeGrid, setShowTypeGrid] = useState(false);
 
   // 类型专属配置状态
-  const [numberFormat, setNumberFormat] = useState('number');
-  const [dateFormat, setDateFormat] = useState('local');
-  const [timeFormat, setTimeFormat] = useState('24h');
-  const [includeTime, setIncludeTime] = useState(true);
-  const [selectOptions, setSelectOptions] = useState<SelectOption[]>([]);
+  const [numberFormat, setNumberFormat] = useState(
+    existingField?.numberFormat ?? 'number'
+  );
+  const [dateFormat, setDateFormat] = useState(
+    existingField?.dateFormat ?? 'local'
+  );
+  const [timeFormat, setTimeFormat] = useState(
+    existingField?.timeFormat ?? '24h'
+  );
+  const [includeTime, setIncludeTime] = useState(
+    existingField?.includeTime ?? true
+  );
+  const [selectOptions, setSelectOptions] = useState<SelectOption[]>(
+    existingField?.options ?? []
+  );
   const [colorPickerFor, setColorPickerFor] = useState<string | null>(null);
 
   const iconColor = getFieldColor(selectedType);
@@ -108,7 +131,25 @@ export const NewPropertyEditor: React.FC<Props> = ({
 
   const handleSave = () => {
     if (!name.trim()) return;
-    onSave(name.trim(), selectedType);
+    const data: PropertySaveData = {
+      name: name.trim(),
+      type: selectedType,
+    };
+    // 按类型附带专属配置
+    if (selectedType === FieldType.Number) {
+      data.numberFormat = numberFormat;
+    }
+    if ([FieldType.DateTime, FieldType.LastEditedTime, FieldType.CreatedTime].includes(selectedType)) {
+      data.dateFormat = dateFormat;
+      data.timeFormat = timeFormat;
+    }
+    if ([FieldType.LastEditedTime, FieldType.CreatedTime].includes(selectedType)) {
+      data.includeTime = includeTime;
+    }
+    if ([FieldType.SingleSelect, FieldType.MultiSelect].includes(selectedType)) {
+      data.options = selectOptions.filter((o) => o.name.trim());
+    }
+    onSave(data);
   };
 
   const handleTypeChange = (type: FieldType) => {
@@ -197,7 +238,9 @@ export const NewPropertyEditor: React.FC<Props> = ({
         <TouchableOpacity onPress={onCancel}>
           <Text className="text-[16px] text-[#007AFF]">取消</Text>
         </TouchableOpacity>
-        <Text className="text-[17px] font-semibold text-[#333]">新建属性</Text>
+        <Text className="text-[17px] font-semibold text-[#333]">
+          {isEditMode ? '编辑属性' : '新建属性'}
+        </Text>
         <TouchableOpacity onPress={handleSave}>
           <Text className="text-[16px] text-[#00ADDC] font-medium">保存</Text>
         </TouchableOpacity>
@@ -228,7 +271,7 @@ export const NewPropertyEditor: React.FC<Props> = ({
         {/* 属性类型行 */}
         <TouchableOpacity
           className="flex-row items-center justify-between py-3 border-t border-[#e5e5e5]"
-          onPress={() => setShowTypeGrid(true)}
+          onPress={() => { if (!isEditMode || !existingField?.isPrimary) setShowTypeGrid(true); }}
           activeOpacity={0.7}
         >
           <Text className="text-[15px] text-[#333]">属性类型</Text>
