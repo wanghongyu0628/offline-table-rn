@@ -373,12 +373,43 @@ export const updateCell = async (
   fieldId: string,
   value: any
 ): Promise<void> => {
+  if (!gridId || !rowId || !fieldId) {
+    console.warn('updateCell 参数缺失:', { gridId, rowId, fieldId });
+    return;
+  }
   const db = await getDatabase();
   const now = Date.now();
   const dataType = getDataType(value);
   const serializedValue = serializeValue(value);
 
-  await db.runAsync('UPDATE rows SET modified_at = ? WHERE id = ? AND grid_id = ?', [now, rowId, gridId]);
+  // 确保 row 存在（乐观创建可能尚未持久化）
+  const existingRow = await db.getFirstAsync<any>(
+    'SELECT id FROM rows WHERE id = ? AND grid_id = ?',
+    [rowId, gridId]
+  );
+  if (!existingRow) {
+    // row 尚未持久化，先创建
+    const order = ((await db.getFirstAsync<any>(
+      'SELECT MAX(row_order) as max_order FROM rows WHERE grid_id = ?',
+      [gridId]
+    ))?.max_order || 0) + 1;
+    await db.runAsync(
+      'INSERT OR IGNORE INTO rows (id, grid_id, created_at, modified_at, row_order) VALUES (?, ?, ?, ?, ?)',
+      [rowId, gridId, now, now, order]
+    );
+  } else {
+    await db.runAsync('UPDATE rows SET modified_at = ? WHERE id = ? AND grid_id = ?', [now, rowId, gridId]);
+  }
+
+  // 确保 field 存在
+  const existingField = await db.getFirstAsync<any>(
+    'SELECT id FROM fields WHERE id = ? AND grid_id = ?',
+    [fieldId, gridId]
+  );
+  if (!existingField) {
+    console.warn('updateCell: field 尚未持久化，跳过', fieldId);
+    return;
+  }
 
   const existingCell = await db.getFirstAsync<any>(
     'SELECT id FROM cells WHERE row_id = ? AND field_id = ?',

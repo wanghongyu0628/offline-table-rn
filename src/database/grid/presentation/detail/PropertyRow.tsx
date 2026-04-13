@@ -16,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { Field, FieldType, SelectOption } from '@/types/database';
 import { getFieldIcon, getFieldColor } from '../widgets/cell/fieldIcon';
 
@@ -461,13 +462,29 @@ const MediaEditor: React.FC<{
   const isImageUrl = (url: string) =>
     /\.(jpg|jpeg|png|gif|webp|bmp|svg)(\?.*)?$/i.test(url);
 
-  // 添加文件到列表
-  const addFile = (url: string, name: string) => {
+  // 添加文件到列表（本地图片自动压缩）
+  const addFile = async (url: string, name: string) => {
+    let finalUrl = url;
+    const isImage = isImageUrl(url) || /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(name);
+    const isLocal = url.startsWith('file://') || url.startsWith('content://');
+    // 本地图片 → 压缩到最大 1200px，质量 0.7
+    if (isImage && isLocal) {
+      try {
+        const result = await manipulateAsync(
+          url,
+          [{ resize: { width: 1200 } }],
+          { compress: 0.7, format: SaveFormat.JPEG },
+        );
+        finalUrl = result.uri;
+      } catch (e) {
+        console.warn('图片压缩失败，使用原图:', e);
+      }
+    }
     const newFile: MediaFile = {
       id: `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      url,
+      url: finalUrl,
       name,
-      type: isImageUrl(url) ? 'image' : 'file',
+      type: isImage ? 'image' : 'file',
     };
     onSave([...files, newFile]);
   };
@@ -491,7 +508,7 @@ const MediaEditor: React.FC<{
       });
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
-        addFile(asset.uri, `拍照_${new Date().toLocaleTimeString()}.jpg`);
+        await addFile(asset.uri, `拍照_${new Date().toLocaleTimeString()}.jpg`);
       }
     } catch (e) {
       console.warn('Camera error:', e);
@@ -514,7 +531,7 @@ const MediaEditor: React.FC<{
       if (!result.canceled) {
         for (const asset of result.assets) {
           const name = asset.fileName || asset.uri.split('/').pop() || 'image.jpg';
-          addFile(asset.uri, name);
+          await addFile(asset.uri, name);
         }
       }
     } catch (e) {
@@ -531,7 +548,7 @@ const MediaEditor: React.FC<{
       });
       if (!result.canceled && result.assets) {
         for (const asset of result.assets) {
-          addFile(asset.uri, asset.name);
+          await addFile(asset.uri, asset.name);
         }
       }
     } catch (e) {
@@ -540,7 +557,7 @@ const MediaEditor: React.FC<{
   };
 
   // 网络URL添加 - 对应 AppFlowy _FileUploadNetwork
-  const handleAddUrl = () => {
+  const handleAddUrl = async () => {
     const url = urlInput.trim();
     if (!url) return;
     // URL 验证 - 对应 AppFlowy checkUrlValidity
@@ -550,7 +567,7 @@ const MediaEditor: React.FC<{
       return;
     }
     const name = url.split('/').pop() || url.split('/').filter(Boolean).pop() || 'file';
-    addFile(url, name);
+    await addFile(url, name);
     setUrlInput('');
   };
 
