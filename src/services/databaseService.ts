@@ -27,7 +27,10 @@ export const initDatabase = async () => {
       icon TEXT DEFAULT 'grid-outline',
       created_at INTEGER NOT NULL,
       modified_at INTEGER NOT NULL,
-      sort_order INTEGER DEFAULT 0
+      sort_order INTEGER DEFAULT 0,
+      is_favorite INTEGER DEFAULT 0,
+      is_deleted INTEGER DEFAULT 0,
+      deleted_at INTEGER
     );
 
     CREATE TABLE IF NOT EXISTS fields (
@@ -79,6 +82,16 @@ export const initDatabase = async () => {
     CREATE INDEX IF NOT EXISTS idx_cells_field_id ON cells(field_id);
     CREATE INDEX IF NOT EXISTS idx_grids_sort_order ON grids(sort_order);
   `);
+
+  // 迁移: 为已有数据库添加新列（忽略 "duplicate column" 错误）
+  const migrations = [
+    'ALTER TABLE grids ADD COLUMN is_favorite INTEGER DEFAULT 0',
+    'ALTER TABLE grids ADD COLUMN is_deleted INTEGER DEFAULT 0',
+    'ALTER TABLE grids ADD COLUMN deleted_at INTEGER',
+  ];
+  for (const sql of migrations) {
+    try { await db.execAsync(sql); } catch (_) { /* 列已存在 */ }
+  }
 };
 
 // ===== Grid 操作 =====
@@ -96,36 +109,34 @@ export const createGrid = async (name: string, icon: string = 'grid-outline'): P
     [id, name, icon, now, now, sortOrder]
   );
 
-  return { id, name, icon, createdAt: now, modifiedAt: now, sortOrder };
+  return { id, name, icon, createdAt: now, modifiedAt: now, sortOrder, isFavorite: false, isDeleted: false };
 };
+
+const mapGrid = (g: any): Grid => ({
+  id: g.id,
+  name: g.name,
+  icon: g.icon || 'grid-outline',
+  createdAt: g.created_at,
+  modifiedAt: g.modified_at,
+  sortOrder: g.sort_order,
+  isFavorite: g.is_favorite === 1,
+  isDeleted: g.is_deleted === 1,
+  deletedAt: g.deleted_at ?? undefined,
+});
 
 export const getAllGrids = async (): Promise<Grid[]> => {
   const db = await getDatabase();
   const grids = await db.getAllAsync<any>(
-    'SELECT * FROM grids ORDER BY sort_order ASC'
+    'SELECT * FROM grids WHERE is_deleted = 0 ORDER BY sort_order ASC'
   );
-  return grids.map((g) => ({
-    id: g.id,
-    name: g.name,
-    icon: g.icon || 'grid-outline',
-    createdAt: g.created_at,
-    modifiedAt: g.modified_at,
-    sortOrder: g.sort_order,
-  }));
+  return grids.map(mapGrid);
 };
 
 export const getGrid = async (id: string): Promise<Grid | null> => {
   const db = await getDatabase();
   const g = await db.getFirstAsync<any>('SELECT * FROM grids WHERE id = ?', [id]);
   if (!g) return null;
-  return {
-    id: g.id,
-    name: g.name,
-    icon: g.icon || 'grid-outline',
-    createdAt: g.created_at,
-    modifiedAt: g.modified_at,
-    sortOrder: g.sort_order,
-  };
+  return mapGrid(g);
 };
 
 export const updateGrid = async (id: string, name: string): Promise<void> => {
@@ -244,16 +255,11 @@ export const deleteField = async (gridId: string, fieldId: string): Promise<void
 
 export const reorderFields = async (gridId: string, fieldIds: string[]): Promise<void> => {
   const db = await getDatabase();
-  await db.execAsync('BEGIN TRANSACTION');
-  try {
+  await db.withTransactionAsync(async () => {
     for (let i = 0; i < fieldIds.length; i++) {
       await db.runAsync('UPDATE fields SET field_order = ? WHERE id = ? AND grid_id = ?', [i, fieldIds[i], gridId]);
     }
-    await db.execAsync('COMMIT');
-  } catch (error) {
-    await db.execAsync('ROLLBACK');
-    throw error;
-  }
+  });
 };
 
 // ===== 行操作 =====
@@ -451,16 +457,11 @@ export const deleteRow = async (gridId: string, rowId: string): Promise<void> =>
 
 export const reorderRows = async (gridId: string, rowIds: string[]): Promise<void> => {
   const db = await getDatabase();
-  await db.execAsync('BEGIN TRANSACTION');
-  try {
+  await db.withTransactionAsync(async () => {
     for (let i = 0; i < rowIds.length; i++) {
       await db.runAsync('UPDATE rows SET row_order = ? WHERE id = ? AND grid_id = ?', [i, rowIds[i], gridId]);
     }
-    await db.execAsync('COMMIT');
-  } catch (error) {
-    await db.execAsync('ROLLBACK');
-    throw error;
-  }
+  });
 };
 
 // ===== 工具函数 =====
@@ -512,4 +513,39 @@ export const getGridRowCount = async (gridId: string): Promise<number> => {
     [gridId]
   );
   return result?.count || 0;
+};
+
+// ===== 收藏 / 回收站 操作 =====
+
+export const toggleGridFavorite = async (gridId: string, isFavorite: boolean): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE grids SET is_favorite = ? WHERE id = ?', [isFavorite ? 1 : 0, gridId]);
+};
+
+export const softDeleteGrid = async (gridId: string): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE grids SET is_deleted = 1, deleted_at = ? WHERE id = ?', [Date.now(), gridId]);
+};
+
+export const restoreGrid = async (gridId: string): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE grids SET is_deleted = 0, deleted_at = NULL WHERE id = ?', [gridId]);
+};
+
+export const permanentlyDeleteGrid = async (gridId: string): Promise<void> => {
+  const db = await getDatabase();
+  await db.runAsync('DELETE FROM grids WHERE id = ?', [gridId]);
+};
+
+export const getDeletedGrids = async (): Promise<Grid[]> => {
+  const db = await getDatabase();
+  const grids = await db.getAllAsync<any>(
+    'SELECT * FROM grids WHERE is_deleted = 1 ORDER BY deleted_at DESC'
+  );
+  return grids.map(mapGrid);
+};
+
+export const emptyTrash = async (): Promise<void> => {
+  const db = await getDatabase();
+  await db.execAsync('DELETE FROM grids WHERE is_deleted = 1');
 };

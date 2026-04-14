@@ -1,45 +1,121 @@
-// 移动端过滤界面 - 对应 AppFlowy 的 filter_popup.dart
-import React, { useState } from 'react';
+// 移动端过滤器 - 对应 AppFlowy MobileFilterEditor
+// 结构: BottomSheet 内多页导航（概览页 + 字段选择页 + 条件选择页）
+// 概览页: 卡片 "Where" + 两个并排按钮(字段/条件) + 内嵌值输入 + 垃圾桶删除
+// 字段选择: 点击字段 = 自动创建过滤（单步）
+// 条件选择: 点击条件 = 即时更新 + 返回概览
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Modal,
-  ScrollView,
+  FlatList,
   TextInput,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Field, FieldType } from '@/types/database';
+import {
+  FilterCondition,
+  getConditionsForFieldType,
+  getConditionDisplayName,
+} from '@/database/grid/presentation/widgets/filter/FilterTypes';
+import { useGridStore } from '@/store/useGridStore';
+import { getFieldIcon, getFieldColor } from '@/database/grid/presentation/widgets/cell/fieldIcon';
 
-interface FilterInfo {
-  id: string;
-  fieldId: string;
-  fieldType: FieldType;
-  condition: string;
-  value: string;
-}
+// 不需要输入值的条件
+const NO_VALUE_CONDITIONS: FilterCondition[] = [
+  FilterCondition.TextIsEmpty,
+  FilterCondition.TextIsNotEmpty,
+  FilterCondition.NumberIsEmpty,
+  FilterCondition.NumberIsNotEmpty,
+  FilterCondition.DateIsEmpty,
+  FilterCondition.DateIsNotEmpty,
+  FilterCondition.CheckboxIsChecked,
+  FilterCondition.CheckboxIsUnchecked,
+  FilterCondition.OptionIsEmpty,
+  FilterCondition.OptionIsNotEmpty,
+];
+
+// 详情页类型
+type DetailPage = 'selectField' | 'selectCondition' | null;
 
 interface Props {
   visible: boolean;
   onClose: () => void;
-  fields: Field[];
-  filters: FilterInfo[];
-  onAddFilter: (filter: Omit<FilterInfo, 'id'>) => void;
-  onRemoveFilter: (filterId: string) => void;
-  onClearAll: () => void;
 }
 
-export const FilterBottomSheet: React.FC<Props> = ({
-  visible,
-  onClose,
-  fields,
-  filters,
-  onAddFilter,
-  onRemoveFilter,
-  onClearAll,
-}) => {
-  const [showAddFilter, setShowAddFilter] = useState(false);
+export const FilterBottomSheet: React.FC<Props> = ({ visible, onClose }) => {
+  const filters = useGridStore((s) => s.filters);
+  const fields = useGridStore((s) => s.fields);
+  const addFilter = useGridStore((s) => s.addFilter);
+  const removeFilter = useGridStore((s) => s.removeFilter);
+  const updateFilter = useGridStore((s) => s.updateFilter);
+
+  // 页面状态
+  const [detailPage, setDetailPage] = useState<DetailPage>(null);
+
+  // 正在编辑字段/条件的过滤器 ID
+  const [editingFilterId, setEditingFilterId] = useState<string | null>(null);
+  const [tempCondition, setTempCondition] = useState<FilterCondition>(FilterCondition.TextContains);
+
+  const showBack = detailPage !== null;
+  const showSave = detailPage === 'selectCondition';
+
+  // 条件列表对应的字段
+  const editingFilter = editingFilterId ? filters.find((f) => f.id === editingFilterId) : null;
+  const conditionField = editingFilter ? fields.find((f) => f.id === editingFilter.fieldId) : null;
+  const conditionList = conditionField
+    ? getConditionsForFieldType(conditionField.type)
+    : [];
+
+  // 返回概览
+  const handleBack = useCallback(() => {
+    setDetailPage(null);
+    setEditingFilterId(null);
+  }, []);
+
+  // ===== 字段选择 =====
+
+  // 创建新过滤 — 点击字段即创建（单步）
+  const handleCreateByField = useCallback((fieldId: string) => {
+    const field = fields.find((f) => f.id === fieldId);
+    if (!field) return;
+    const defaultCondition = getConditionsForFieldType(field.type)[0] || FilterCondition.TextContains;
+    addFilter({ fieldId, condition: defaultCondition, value: '' });
+    handleBack();
+  }, [fields, addFilter, handleBack]);
+
+  // 编辑已有过滤的字段
+  const handleEditFilterField = useCallback((fieldId: string) => {
+    if (editingFilterId) {
+      updateFilter(editingFilterId, { fieldId });
+    }
+    handleBack();
+  }, [editingFilterId, updateFilter, handleBack]);
+
+  // ===== 条件选择 =====
+
+  const handleOpenConditionPicker = useCallback((filterId: string) => {
+    const filter = filters.find((f) => f.id === filterId);
+    if (!filter) return;
+    setEditingFilterId(filterId);
+    setTempCondition(filter.condition);
+    setDetailPage('selectCondition');
+  }, [filters]);
+
+  const handleConditionSelect = useCallback((condition: FilterCondition) => {
+    if (editingFilterId) {
+      updateFilter(editingFilterId, { condition });
+    }
+    handleBack();
+  }, [editingFilterId, updateFilter, handleBack]);
+
+  // ===== 值输入 =====
+  const handleValueChange = useCallback((filterId: string, value: string) => {
+    updateFilter(filterId, { value });
+  }, [updateFilter]);
 
   return (
     <Modal
@@ -48,221 +124,211 @@ export const FilterBottomSheet: React.FC<Props> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.modalContainer}>
+      <View style={s.overlay}>
         <TouchableOpacity
-          style={styles.modalOverlay}
+          style={s.backdrop}
           activeOpacity={1}
           onPress={onClose}
-        >
-          <View />
-        </TouchableOpacity>
+        />
+        <View style={s.sheet}>
+          <View style={s.dragHandle} />
 
-        <View style={styles.bottomSheet}>
-          {/* 顶部拖拽手柄 */}
-          <View style={styles.dragHandle} />
-
-          {/* 标题栏 */}
-          <View style={styles.header}>
-            <Text style={styles.title}>过滤</Text>
-            <View style={styles.headerActions}>
-              {filters.length > 0 && (
-                <TouchableOpacity
-                  style={styles.clearButton}
-                  onPress={onClearAll}
-                >
-                  <Text style={styles.clearButtonText}>清除全部</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-                <Ionicons name="close" size={24} color="#666" />
+          {/* 标题栏 — 对应 AppFlowy _Header (height 44, Stack) */}
+          <View style={s.header}>
+            {showBack ? (
+              <TouchableOpacity onPress={handleBack} style={s.headerBackBtn}>
+                <Ionicons name="chevron-back" size={22} color="#333" />
               </TouchableOpacity>
-            </View>
+            ) : null}
+            <Text style={s.headerTitle}>Filter</Text>
+            {showSave && (
+              <TouchableOpacity style={s.headerSaveBtn} onPress={handleBack}>
+                <Text style={s.headerSaveText}>Save</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
-          {/* 过滤器列表 */}
-          <ScrollView style={styles.content}>
-            {filters.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="funnel-outline" size={48} color="#ccc" />
-                <Text style={styles.emptyStateText}>添加过滤条件</Text>
-                <Text style={styles.emptyStateSubtext}>
-                  筛选符合条件的行
-                </Text>
-              </View>
-            ) : (
-              filters.map((filter) => {
-                const field = fields.find((f) => f.id === filter.fieldId);
-                return (
-                  <FilterItem
-                    key={filter.id}
-                    field={field}
-                    condition={filter.condition}
-                    value={filter.value}
-                    onRemove={() => onRemoveFilter(filter.id)}
-                  />
-                );
-              })
-            )}
+          {/* ===== 概览页 ===== */}
+          {detailPage === null && (
+            <ScrollView style={s.overviewPage} showsVerticalScrollIndicator={false}>
+              {filters.length === 0 ? (
+                <View style={s.emptyState}>
+                  <Ionicons name="funnel" size={60} color="#ccc" />
+                  <Text style={s.emptyText}>No filters</Text>
+                </View>
+              ) : (
+                // 过滤列表 — 对应 AppFlowy ListView.separated(VSpace 12)
+                filters.map((filter) => {
+                  const field = fields.find((f) => f.id === filter.fieldId);
+                  const iconName = getFieldIcon(field?.type ?? 0);
+                  const iconColor = getFieldColor(field?.type ?? 0);
+                  const conditionLabel = getConditionDisplayName(filter.condition);
+                  const needsValue = !NO_VALUE_CONDITIONS.includes(filter.condition);
+                  const isNumberField = field?.type === FieldType.Number;
 
-            {/* 添加过滤按钮 */}
-            {!showAddFilter ? (
+                  return (
+                    // 对应 AppFlowy _FilterItem (DecoratedBox + Stack)
+                    <View key={filter.id} style={s.filterCard}>
+                      {/* 删除按钮 — Positioned(right:8, top:6, 34x34, trash icon 18px) */}
+                      <TouchableOpacity
+                        style={s.cardDeleteBtn}
+                        onPress={() => removeFilter(filter.id)}
+                      >
+                        <Ionicons name="trash-outline" size={18} color="#999" />
+                      </TouchableOpacity>
+
+                      {/* 卡片主体 */}
+                      <View style={s.cardBody}>
+                        {/* "Where" 标签 — FlowyText.medium(15px) + padding h12 */}
+                        <Text style={s.cardLabel}>Where</Text>
+
+                        {/* 两个并排按钮 — Row(Expanded + HSpace(6) + Expanded) */}
+                        <View style={s.cardButtonRow}>
+                          {/* 字段按钮 — 带图标 + 字段名 */}
+                          <TouchableOpacity
+                            style={s.innerButton}
+                            onPress={() => {
+                              setEditingFilterId(filter.id);
+                              setDetailPage('selectField');
+                            }}
+                          >
+                            <View style={s.innerButtonContent}>
+                              <Ionicons name={iconName as any} size={16} color={iconColor} />
+                              <Text style={s.innerButtonText} numberOfLines={1}>
+                                {field?.name || '未知字段'}
+                              </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="#999" />
+                          </TouchableOpacity>
+
+                          <View style={s.cardButtonGap} />
+
+                          {/* 条件按钮 */}
+                          <TouchableOpacity
+                            style={s.innerButton}
+                            onPress={() => handleOpenConditionPicker(filter.id)}
+                          >
+                            <View style={s.innerButtonContent}>
+                              <Text style={s.innerButtonText}>
+                                {conditionLabel}
+                              </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="#999" />
+                          </TouchableOpacity>
+                        </View>
+
+                        {/* 内嵌值输入 — 对应 AppFlowy FilterItemInnerTextField */}
+                        {needsValue && (
+                          <View style={s.cardValueRow}>
+                            <TextInput
+                              style={s.valueInput}
+                              value={String(filter.value ?? '')}
+                              onChangeText={(text) => handleValueChange(filter.id, text)}
+                              placeholder="输入值"
+                              placeholderTextColor="#bbb"
+                              keyboardType={isNumberField ? 'decimal-pad' : 'default'}
+                              returnKeyType="done"
+                            />
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+
+              {/* 添加过滤按钮 — 对应 AppFlowy _CreateFilterButton */}
               <TouchableOpacity
-                style={styles.addFilterButton}
-                onPress={() => setShowAddFilter(true)}
+                style={s.addBtn}
+                onPress={() => setDetailPage('selectField')}
               >
-                <Ionicons name="add" size={20} color="#007AFF" />
-                <Text style={styles.addFilterButtonText}>添加过滤条件</Text>
+                <Ionicons name="add" size={16} color="#333" />
+                <Text style={s.addBtnText}>Add filter</Text>
               </TouchableOpacity>
-            ) : (
-              <AddFilterForm
-                fields={fields}
-                onAdd={(fieldId, condition, value) => {
-                  onAddFilter({
-                    fieldId,
-                    fieldType:
-                      fields.find((f) => f.id === fieldId)?.type ||
-                      FieldType.RichText,
-                    condition,
-                    value,
-                  });
-                  setShowAddFilter(false);
-                }}
-                onCancel={() => setShowAddFilter(false)}
+            </ScrollView>
+          )}
+
+          {/* ===== 字段选择页 ===== */}
+          {detailPage === 'selectField' && (
+            <View style={s.detailPage}>
+              <View style={s.sectionHeader}>
+                <Text style={s.sectionHeaderText}>FILTER BY</Text>
+              </View>
+              <View style={s.sectionDivider} />
+              <FlatList
+                data={fields}
+                keyExtractor={(f) => f.id}
+                renderItem={({ item: field }) => (
+                  <TouchableOpacity
+                    style={s.fieldOption}
+                    onPress={() =>
+                      editingFilterId
+                        ? handleEditFilterField(field.id)
+                        : handleCreateByField(field.id)
+                    }
+                  >
+                    <Ionicons
+                      name={getFieldIcon(field.type) as any}
+                      size={20}
+                      color={getFieldColor(field.type)}
+                    />
+                    <Text style={s.fieldOptionText}>{field.name}</Text>
+                  </TouchableOpacity>
+                )}
               />
-            )}
-          </ScrollView>
+            </View>
+          )}
+
+          {/* ===== 条件选择页 ===== */}
+          {detailPage === 'selectCondition' && (
+            <View style={s.detailPage}>
+              <View style={s.sectionHeader}>
+                <Text style={s.sectionHeaderText}>CONDITION</Text>
+              </View>
+              <View style={s.sectionDivider} />
+              <FlatList
+                data={conditionList}
+                keyExtractor={(c) => c}
+                renderItem={({ item: condition }) => {
+                  const selected = condition === tempCondition;
+                  return (
+                    <TouchableOpacity
+                      style={[s.fieldOption, selected && s.fieldOptionSelected]}
+                      onPress={() => handleConditionSelect(condition)}
+                    >
+                      <Text style={[s.fieldOptionText, selected && s.fieldOptionTextSelected]}>
+                        {getConditionDisplayName(condition)}
+                      </Text>
+                      {selected && (
+                        <Ionicons name="checkmark" size={20} color="#007AFF" />
+                      )}
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            </View>
+          )}
         </View>
       </View>
     </Modal>
   );
 };
 
-// 过滤项组件
-interface FilterItemProps {
-  field?: Field;
-  condition: string;
-  value: string;
-  onRemove: () => void;
-}
-
-const FilterItem: React.FC<FilterItemProps> = ({
-  field,
-  condition,
-  value,
-  onRemove,
-}) => {
-  return (
-    <View style={styles.filterItem}>
-      <View style={styles.filterItemContent}>
-        <View style={styles.filterField}>
-          <Text style={styles.filterFieldName}>{field?.name || '未知字段'}</Text>
-          <Ionicons name="chevron-down" size={14} color="#666" />
-        </View>
-        <View style={styles.filterCondition}>
-          <Text style={styles.filterConditionText}>{condition}</Text>
-          <Ionicons name="chevron-down" size={14} color="#666" />
-        </View>
-        <Text style={styles.filterValue} numberOfLines={1}>
-          {value}
-        </Text>
-      </View>
-      <TouchableOpacity style={styles.removeButton} onPress={onRemove}>
-        <Ionicons name="close-circle" size={24} color="#999" />
-      </TouchableOpacity>
-    </View>
-  );
-};
-
-// 添加过滤表单
-interface AddFilterFormProps {
-  fields: Field[];
-  onAdd: (fieldId: string, condition: string, value: string) => void;
-  onCancel: () => void;
-}
-
-const AddFilterForm: React.FC<AddFilterFormProps> = ({
-  fields,
-  onAdd,
-  onCancel,
-}) => {
-  const [selectedFieldId, setSelectedFieldId] = useState(fields[0]?.id || '');
-  const [condition, setCondition] = useState('包含');
-  const [value, setValue] = useState('');
-
-  const conditions = ['包含', '不包含', '是', '不是', '为空', '不为空'];
-
-  return (
-    <View style={styles.addFilterForm}>
-      {/* 字段选择 */}
-      <View style={styles.formRow}>
-        <Text style={styles.formLabel}>字段</Text>
-        <View style={styles.formValue}>
-          <Text style={styles.formValueText}>
-            {fields.find((f) => f.id === selectedFieldId)?.name}
-          </Text>
-          <Ionicons name="chevron-down" size={16} color="#666" />
-        </View>
-      </View>
-
-      {/* 条件选择 */}
-      <View style={styles.formRow}>
-        <Text style={styles.formLabel}>条件</Text>
-        <View style={styles.formValue}>
-          <Text style={styles.formValueText}>{condition}</Text>
-          <Ionicons name="chevron-down" size={16} color="#666" />
-        </View>
-      </View>
-
-      {/* 值输入 */}
-      <View style={styles.formRow}>
-        <Text style={styles.formLabel}>值</Text>
-        <TextInput
-          style={styles.textInput}
-          value={value}
-          onChangeText={setValue}
-          placeholder="输入值"
-        />
-      </View>
-
-      {/* 操作按钮 */}
-      <View style={styles.formActions}>
-        <TouchableOpacity style={styles.cancelFormButton} onPress={onCancel}>
-          <Text style={styles.cancelFormButtonText}>取消</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.addFormButton}
-          onPress={() => onAdd(selectedFieldId, condition, value)}
-        >
-          <Text style={styles.addFormButtonText}>添加</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-};
-
-const CustomTextInput: React.FC<any> = (props) => {
-  return (
-    <View style={props.style}>
-      <Text>{props.value || props.placeholder}</Text>
-    </View>
-  );
-};
-
-const styles = StyleSheet.create({
-  modalContainer: {
+const s = StyleSheet.create({
+  overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
-  modalOverlay: {
+  backdrop: {
     flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
-  bottomSheet: {
+  sheet: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     paddingBottom: 34,
-    maxHeight: '80%',
+    height: '75%',
   },
   dragHandle: {
     width: 36,
@@ -270,180 +336,190 @@ const styles = StyleSheet.create({
     backgroundColor: '#c0c0c0',
     borderRadius: 2,
     alignSelf: 'center',
-    marginTop: 8,
-    marginBottom: 16,
+    marginTop: 10,
+    marginBottom: 12,
   },
+
+  // === Header (height 44, Stack) ===
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#333',
-  },
-  headerActions: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
-  clearButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
+  headerBackBtn: {
+    position: 'absolute',
+    left: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
-  clearButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#007AFF',
-  },
-  closeButton: {
-    padding: 4,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 40,
-    gap: 12,
-  },
-  emptyStateText: {
+  headerTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: '#333',
   },
-  emptyStateSubtext: {
-    fontSize: 14,
-    color: '#999',
+  headerSaveBtn: {
+    position: 'absolute',
+    right: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
-  filterItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    gap: 12,
-  },
-  filterItemContent: {
-    flex: 1,
-    gap: 4,
-  },
-  filterField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  filterFieldName: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#333',
-  },
-  filterCondition: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  filterConditionText: {
-    fontSize: 13,
-    color: '#666',
-  },
-  filterValue: {
-    fontSize: 15,
-    color: '#333',
-    marginTop: 4,
-  },
-  removeButton: {
-    padding: 4,
-  },
-  addFilterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#007AFF',
-    borderRadius: 12,
-    gap: 8,
-  },
-  addFilterButtonText: {
-    fontSize: 15,
+  headerSaveText: {
+    fontSize: 16,
     fontWeight: '500',
     color: '#007AFF',
   },
-  addFilterForm: {
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    padding: 16,
-    gap: 16,
+
+  // === Overview Page ===
+  overviewPage: {
+    flex: 1,
+    paddingHorizontal: 16,
   },
-  formRow: {
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 60,
     gap: 8,
   },
-  formLabel: {
-    fontSize: 13,
-    color: '#666',
+  emptyText: {
+    fontSize: 15,
+    color: '#999',
   },
-  formValue: {
+
+  // === Filter Card — 对应 _FilterItem ===
+  filterCard: {
+    backgroundColor: '#F2F2F7',
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  cardDeleteBtn: {
+    position: 'absolute',
+    right: 8,
+    top: 6,
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  cardBody: {
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+  },
+  cardLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#333',
+    paddingHorizontal: 12,
+    marginBottom: 10,
+  },
+  cardButtonRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 4,
+  },
+  cardButtonGap: {
+    width: 6,
+  },
+  cardValueRow: {
+    marginTop: 6,
+    paddingHorizontal: 4,
+  },
+
+  // === Inner Button — 对应 FilterItemInnerButton (h44, border 0.5, radius 10) ===
+  innerButton: {
+    flex: 1,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#fff',
+    borderWidth: 0.5,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
   },
-  formValueText: {
-    fontSize: 15,
-    color: '#333',
-  },
-  textInput: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    fontSize: 15,
-    color: '#333',
-  },
-  formActions: {
+  innerButtonContent: {
+    flex: 1,
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  innerButtonText: {
+    fontSize: 15,
+    color: '#333',
+    flex: 1,
+  },
+
+  // === Value Input — 对应 FilterItemInnerTextField (h44) ===
+  valueInput: {
+    height: 44,
+    backgroundColor: '#fff',
+    borderWidth: 0.5,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    color: '#333',
+  },
+
+  // === Add Button (h44, border 0.5, radius 10) ===
+  addBtn: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 0.5,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
+    marginHorizontal: 14,
+    marginVertical: 8,
+  },
+  addBtnText: {
+    fontSize: 15,
+    color: '#333',
+  },
+
+  // === Detail Page ===
+  detailPage: {
+    flex: 1,
+  },
+
+  // === Section Header — 对应 "FILTER BY" / "CONDITION" ===
+  sectionHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 4,
+  },
+  sectionHeaderText: {
+    fontSize: 13,
+    color: '#999',
+  },
+  sectionDivider: {
+    height: 0.5,
+    backgroundColor: '#E0E0E0',
+  },
+
+  // === Field / Condition Option — 对应 FlowyOptionTile.checkbox ===
+  fieldOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     gap: 12,
-    marginTop: 8,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#E0E0E0',
   },
-  cancelFormButton: {
+  fieldOptionSelected: {
+    backgroundColor: '#F0F7FF',
+  },
+  fieldOptionText: {
     flex: 1,
-    paddingVertical: 12,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelFormButtonText: {
     fontSize: 15,
-    fontWeight: '600',
-    color: '#666',
+    color: '#333',
   },
-  addFormButton: {
-    flex: 1,
-    paddingVertical: 12,
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  addFormButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#fff',
+  fieldOptionTextSelected: {
+    color: '#007AFF',
+    fontWeight: '500',
   },
 });

@@ -33,6 +33,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
   const [showSelectEditor, setShowSelectEditor] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showMediaEditor, setShowMediaEditor] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const iconColor = getFieldColor(field.type);
 
@@ -133,23 +134,38 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
     if (field.type === FieldType.Media) {
       const files: any[] = Array.isArray(value) ? value : [];
       return (
-        <CellContainer showChevron={files.length === 0}>
-          {files.length === 0 ? (
-            <Text className="text-[15px] text-[#BDBDBD]">添加媒体</Text>
-          ) : (
-            <View className="flex-row flex-wrap gap-1.5">
-              {files.map((file: any, index: number) => (
-                <View key={file.id || index} className="w-[28px] h-[28px] rounded-md overflow-hidden bg-[#f0f0f0] items-center justify-center">
-                  {file.type === 'image' ? (
-                    <Image source={{ uri: file.url }} className="w-full h-full" resizeMode="cover" />
-                  ) : (
-                    <Ionicons name="document-outline" size={16} color="#999" />
-                  )}
-                </View>
-              ))}
+        <>
+          <CellContainer showChevron={files.length === 0}>
+            {files.length === 0 ? (
+              <Text className="text-[15px] text-[#BDBDBD]">添加媒体</Text>
+            ) : (
+              <View className="flex-row flex-wrap gap-1.5">
+                {files.map((file: any, index: number) => (
+                  <TouchableOpacity key={file.id || index} activeOpacity={0.7} onPress={() => file.type === 'image' && setPreviewUrl(file.url)}>
+                    <View className="w-[28px] h-[28px] rounded-md overflow-hidden bg-[#f0f0f0] items-center justify-center">
+                      {file.type === 'image' ? (
+                        <Image source={{ uri: file.url }} className="w-full h-full" resizeMode="cover" />
+                      ) : (
+                        <Ionicons name="document-outline" size={16} color="#999" />
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </CellContainer>
+          {/* 全屏图片预览 */}
+          <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
+            <View className="flex-1 bg-black justify-center items-center">
+              <TouchableOpacity className="absolute top-[50px] right-4 z-10 w-11 h-11 items-center justify-center" onPress={() => setPreviewUrl(null)}>
+                <Ionicons name="close" size={28} color="#fff" />
+              </TouchableOpacity>
+              {previewUrl && (
+                <Image source={{ uri: previewUrl }} className="w-full h-full" resizeMode="contain" />
+              )}
             </View>
-          )}
-        </CellContainer>
+          </Modal>
+        </>
       );
     }
 
@@ -245,7 +261,7 @@ const OPTION_COLORS = [
   '#D7CCC8', '#CFD8DC', '#FFCDD2', '#C5CAE9',
 ];
 
-const SelectEditor: React.FC<{
+export const SelectEditor: React.FC<{
   field: Field;
   value: any;
   onSave: (value: any) => void;
@@ -365,7 +381,7 @@ const SelectEditor: React.FC<{
 };
 
 // --- 选项更多操作 ---
-const OptionMoreEditor: React.FC<{
+export const OptionMoreEditor: React.FC<{
   option: any;
   onSave: (value: any) => void;
   selectedOptions: any[];
@@ -449,7 +465,7 @@ interface MediaFile {
   type: 'image' | 'file';
 }
 
-const MediaEditor: React.FC<{
+export const MediaEditor: React.FC<{
   value: any;
   onSave: (value: any) => void;
   onClose: () => void;
@@ -707,7 +723,7 @@ const MediaEditor: React.FC<{
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
 
-const CalendarDatePicker: React.FC<{
+export const CalendarDatePicker: React.FC<{
   value: string;
   onSave: (value: string) => void;
   onClose: () => void;

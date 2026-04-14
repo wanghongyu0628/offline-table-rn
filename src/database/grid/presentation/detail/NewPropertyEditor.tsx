@@ -15,7 +15,7 @@ const FIELD_TYPE_LABELS: Record<number, string> = {
   [FieldType.SingleSelect]: '单选',
   [FieldType.MultiSelect]: '多选',
   [FieldType.DateTime]: '日期',
-  [FieldType.Media]: '媒体',
+  [FieldType.Media]: 'File & Media',
   [FieldType.URL]: '链接',
   [FieldType.Checkbox]: '复选框',
   [FieldType.Checklist]: '清单',

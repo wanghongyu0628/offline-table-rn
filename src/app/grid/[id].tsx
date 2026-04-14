@@ -1,6 +1,6 @@
 // Grid 视图页面 - 动态路由 /grid/:id
 import React, { useEffect } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, router } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGridStore } from '@/store/useGridStore';
@@ -13,12 +13,21 @@ export default function GridScreen() {
   const isLoading = useGridStore((s) => s.isLoading);
   const viewName = useGridStore((s) => s.viewName);
   const currentGridId = useGridStore((s) => s.currentGridId);
+  const grids = useGridStore((s) => s.grids);
 
   useEffect(() => {
     if (id) {
       openGrid(id);
     }
   }, [id]);
+
+  // Grid 被删除（不在 grids 列表中）→ 自动返回首页
+  useEffect(() => {
+    if (id && !isLoading && currentGridId !== id) {
+      const timer = setTimeout(() => router.back(), 150);
+      return () => clearTimeout(timer);
+    }
+  }, [id, isLoading, currentGridId]);
 
   if (isLoading || currentGridId !== id) {
     return (

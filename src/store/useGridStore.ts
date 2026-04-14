@@ -2,12 +2,17 @@
 // 集成 SQLite 持久化：所有 action 采用乐观更新（先更新内存，再 fire-and-forget 写 DB）
 import { create } from 'zustand';
 import { Field, Grid, Row, RowCover, Cell, FieldType, FieldVisibility } from '../types/database';
+import { Filter, FilterCondition, getConditionsForFieldType } from '../database/grid/presentation/widgets/filter/FilterTypes';
+import { Sort, SortCondition } from '../database/grid/presentation/widgets/sort/SortTypes';
 import * as db from '../services/databaseService';
 
 interface GridStore {
   // Grid 列表 state
   grids: Grid[];
   currentGridId: string | null;
+
+  // 回收站 state
+  trashedGrids: Grid[];
 
   // 当前 Grid 的数据
   viewName: string;
@@ -16,12 +21,29 @@ interface GridStore {
   isLoading: boolean;
   selectedRowIds: string[];
 
+  // 排序 & 过滤 state
+  sorts: Sort[];
+  filters: Filter[];
+
   // Grid 列表 actions
   loadGrids: () => Promise<void>;
   createGrid: (name: string, icon?: string) => Promise<string>;
   deleteGrid: (gridId: string) => Promise<void>;
   renameGrid: (gridId: string, name: string) => Promise<void>;
   openGrid: (gridId: string) => Promise<void>;
+
+  // 收藏 / 回收站 actions
+  toggleFavorite: (gridId: string) => void;
+  softDeleteGrid: (gridId: string) => void;
+  restoreGrid: (gridId: string) => void;
+  permanentDeleteGrid: (gridId: string) => void;
+  emptyTrash: () => void;
+  loadTrashedGrids: () => Promise<void>;
+
+  // 计算 getters
+  getRecentGrids: () => Grid[];
+  getFavoriteGrids: () => Grid[];
+  searchGrids: (query: string) => Grid[];
 
   // 数据 CRUD actions
   createRow: (openRowDetail?: boolean) => string | null;
@@ -37,6 +59,20 @@ interface GridStore {
   updateCover: (rowId: string, cover: RowCover) => void;
   removeCover: (rowId: string) => void;
 
+  // 排序 & 过滤 actions
+  addSort: (sort: Omit<Sort, 'id'>) => void;
+  removeSort: (sortId: string) => void;
+  updateSort: (sortId: string, updates: Partial<Pick<Sort, 'fieldId' | 'condition'>>) => void;
+  toggleSortDirection: (sortId: string) => void;
+  clearSorts: () => void;
+  addFilter: (filter: Omit<Filter, 'id'>) => void;
+  removeFilter: (filterId: string) => void;
+  updateFilter: (filterId: string, updates: Partial<Omit<Filter, 'id'>>) => void;
+  clearFilters: () => void;
+
+  // 排序 & 过滤后的行（computed）
+  getSortedFilteredRows: () => Row[];
+
   // 批量导入
   importGridData: (newFields: Field[], newRows: Row[]) => Promise<void>;
 }
@@ -44,11 +80,14 @@ interface GridStore {
 export const useGridStore = create<GridStore>((set, get) => ({
   grids: [],
   currentGridId: null,
+  trashedGrids: [],
   viewName: '',
   fields: [],
   rows: [],
   isLoading: false,
   selectedRowIds: [],
+  sorts: [],
+  filters: [],
 
   // ===== Grid 列表操作 =====
 
@@ -84,6 +123,105 @@ export const useGridStore = create<GridStore>((set, get) => ({
     }));
   },
 
+  // ===== 收藏 / 回收站操作 =====
+
+  toggleFavorite: (gridId: string) => {
+    const grid = get().grids.find((g) => g.id === gridId);
+    if (!grid) return;
+    const newFavorite = !grid.isFavorite;
+    set((state) => ({
+      grids: state.grids.map((g) =>
+        g.id === gridId ? { ...g, isFavorite: newFavorite } : g
+      ),
+    }));
+    db.toggleGridFavorite(gridId, newFavorite).catch((err) =>
+      console.error('更新收藏失败:', err)
+    );
+  },
+
+  softDeleteGrid: async (gridId: string) => {
+    const grid = get().grids.find((g) => g.id === gridId);
+    if (!grid) return;
+    const now = Date.now();
+    // 先写 DB，确保持久化完成后再更新内存
+    try {
+      await db.softDeleteGrid(gridId);
+    } catch (err) {
+      console.error('软删除失败:', err);
+      return;
+    }
+    set((state) => ({
+      grids: state.grids.filter((g) => g.id !== gridId),
+      trashedGrids: [{ ...grid, isDeleted: true, deletedAt: now }, ...state.trashedGrids],
+      ...(state.currentGridId === gridId ? { currentGridId: null, fields: [], rows: [], viewName: '' } : {}),
+    }));
+  },
+
+  restoreGrid: async (gridId: string) => {
+    const grid = get().trashedGrids.find((g) => g.id === gridId);
+    if (!grid) return;
+    try {
+      await db.restoreGrid(gridId);
+    } catch (err) {
+      console.error('恢复失败:', err);
+      return;
+    }
+    set((state) => ({
+      trashedGrids: state.trashedGrids.filter((g) => g.id !== gridId),
+      grids: [...state.grids, { ...grid, isDeleted: false, deletedAt: undefined }],
+    }));
+  },
+
+  permanentDeleteGrid: async (gridId: string) => {
+    try {
+      await db.permanentlyDeleteGrid(gridId);
+    } catch (err) {
+      console.error('永久删除失败:', err);
+      return;
+    }
+    set((state) => ({
+      trashedGrids: state.trashedGrids.filter((g) => g.id !== gridId),
+    }));
+  },
+
+  emptyTrash: async () => {
+    try {
+      await db.emptyTrash();
+    } catch (err) {
+      console.error('清空回收站失败:', err);
+      return;
+    }
+    set({ trashedGrids: [] });
+  },
+
+  loadTrashedGrids: async () => {
+    try {
+      const trashedGrids = await db.getDeletedGrids();
+      set({ trashedGrids });
+    } catch (error) {
+      console.error('加载回收站失败:', error);
+    }
+  },
+
+  // ===== 计算 getters =====
+
+  getRecentGrids: () => {
+    const { grids } = get();
+    return [...grids].sort((a, b) => b.modifiedAt - a.modifiedAt);
+  },
+
+  getFavoriteGrids: () => {
+    const { grids } = get();
+    return grids.filter((g) => g.isFavorite);
+  },
+
+  searchGrids: (query: string) => {
+    const { grids } = get();
+    const q = query.toLowerCase().trim();
+    if (!q) return grids;
+    return grids.filter((g) => g.name.toLowerCase().includes(q));
+  },
+
   openGrid: async (gridId: string) => {
     set({ isLoading: true, currentGridId: gridId });
     try {
@@ -95,13 +233,42 @@ export const useGridStore = create<GridStore>((set, get) => ({
 
       const { fields, rows } = await db.loadGridData(gridId);
 
-      // 新 Grid 没有字段时，创建默认 Name 字段
+      // 更新 modifiedAt（让 Recent Tab 正确反映最后访问时间）
+      const now = Date.now();
+      db.updateGrid(gridId, grid.name).catch(() => {});
+      set((state) => ({
+        grids: state.grids.map((g) =>
+          g.id === gridId ? { ...g, modifiedAt: now } : g
+        ),
+      }));
+
+      // 新 Grid 没有字段时，创建默认 3 字段 + 空行
       if (fields.length === 0) {
-        const defaultField = await db.createField(gridId, 'Name', FieldType.RichText, true);
+        const field1 = await db.createField(gridId, 'Name', FieldType.RichText, true);
+        const field2 = await db.createField(gridId, 'Type', FieldType.SingleSelect, false, {
+          options: [
+            { id: 'opt_1', name: 'To Do', color: '#FF6B6B' },
+            { id: 'opt_2', name: 'In Progress', color: '#FFB800' },
+            { id: 'opt_3', name: 'Done', color: '#34C759' },
+          ],
+        });
+        const field3 = await db.createField(gridId, 'Done', FieldType.Checkbox, false);
+
+        // 创建三个空行
+        const newRows: Row[] = [];
+        for (let i = 0; i < 3; i++) {
+          const emptyCells = new Map<string, Cell>();
+          emptyCells.set(field1.id, { fieldId: field1.id, value: '' });
+          emptyCells.set(field2.id, { fieldId: field2.id, value: '' });
+          emptyCells.set(field3.id, { fieldId: field3.id, value: false });
+          const row = await db.createRow(gridId, emptyCells);
+          newRows.push(row);
+        }
+
         set({
           viewName: grid.name,
-          fields: [defaultField],
-          rows,
+          fields: [field1, field2, field3],
+          rows: newRows,
           isLoading: false,
         });
       } else {
@@ -377,4 +544,197 @@ export const useGridStore = create<GridStore>((set, get) => ({
       throw error;
     }
   },
+
+  // ===== 排序 & 过滤操作 =====
+
+  addSort: (sort) => {
+    set((state) => ({ sorts: [...state.sorts, { ...sort, id: `sort_${Date.now()}` }] }));
+  },
+
+  removeSort: (sortId) => {
+    set((state) => ({ sorts: state.sorts.filter((s) => s.id !== sortId) }));
+  },
+
+  updateSort: (sortId, updates) => {
+    set((state) => ({
+      sorts: state.sorts.map((s) =>
+        s.id === sortId ? { ...s, ...updates } : s
+      ),
+    }));
+  },
+
+  toggleSortDirection: (sortId) => {
+    set((state) => ({
+      sorts: state.sorts.map((s) =>
+        s.id === sortId
+          ? { ...s, condition: s.condition === SortCondition.Ascending ? SortCondition.Descending : SortCondition.Ascending }
+          : s
+      ),
+    }));
+  },
+
+  clearSorts: () => {
+    set({ sorts: [] });
+  },
+
+  addFilter: (filter) => {
+    set((state) => ({ filters: [...state.filters, { ...filter, id: `filter_${Date.now()}` }] }));
+  },
+
+  removeFilter: (filterId) => {
+    set((state) => ({ filters: state.filters.filter((f) => f.id !== filterId) }));
+  },
+
+  updateFilter: (filterId, updates) => {
+    set((state) => ({
+      filters: state.filters.map((f) =>
+        f.id === filterId ? { ...f, ...updates } : f
+      ),
+    }));
+  },
+
+  clearFilters: () => {
+    set({ filters: [] });
+  },
+
+  // 排序 & 过滤后的行
+  getSortedFilteredRows: () => {
+    const { rows, fields, sorts, filters } = get();
+
+    // 过滤
+    let result = rows;
+    if (filters.length > 0) {
+      result = rows.filter((row) =>
+        filters.every((filter) => {
+          const field = fields.find((f) => f.id === filter.fieldId);
+          if (!field) return true;
+          const cellValue = row.cells.get(filter.fieldId)?.value ?? '';
+          return matchFilter(cellValue, filter.condition, filter.value, field.type);
+        })
+      );
+    }
+
+    // 排序
+    if (sorts.length > 0) {
+      result = [...result].sort((a, b) => {
+        for (const sort of sorts) {
+          const aVal = a.cells.get(sort.fieldId)?.value ?? '';
+          const bVal = b.cells.get(sort.fieldId)?.value ?? '';
+          const field = fields.find((f) => f.id === sort.fieldId);
+          const cmp = compareValues(aVal, bVal, field?.type);
+          const dir = sort.condition === SortCondition.Descending ? -1 : 1;
+          if (cmp !== 0) return cmp * dir;
+        }
+        return 0;
+      });
+    }
+
+    return result;
+  },
 }));
+
+// ===== 过滤匹配 =====
+
+const matchFilter = (cellValue: any, condition: FilterCondition, filterValue: any, fieldType: FieldType): boolean => {
+  const str = String(cellValue ?? '').toLowerCase();
+  const val = String(filterValue ?? '').toLowerCase();
+
+  // 文本类
+  if (isTextCondition(condition)) {
+    switch (condition) {
+      case FilterCondition.TextContains: return str.includes(val);
+      case FilterCondition.TextDoesNotContain: return !str.includes(val);
+      case FilterCondition.TextIs: return str === val;
+      case FilterCondition.TextIsNot: return str !== val;
+      case FilterCondition.TextStartsWith: return str.startsWith(val);
+      case FilterCondition.TextEndsWith: return str.endsWith(val);
+      case FilterCondition.TextIsEmpty: return !str;
+      case FilterCondition.TextIsNotEmpty: return !!str;
+    }
+  }
+
+  // 数字类
+  if (isNumberCondition(condition)) {
+    const num = parseFloat(String(cellValue));
+    const target = parseFloat(String(filterValue));
+    switch (condition) {
+      case FilterCondition.NumberEqual: return num === target;
+      case FilterCondition.NumberNotEqual: return num !== target;
+      case FilterCondition.NumberLessThan: return num < target;
+      case FilterCondition.NumberGreaterThan: return num > target;
+      case FilterCondition.NumberLessThanOrEqualTo: return num <= target;
+      case FilterCondition.NumberGreaterThanOrEqualTo: return num >= target;
+      case FilterCondition.NumberIsEmpty: return !str;
+      case FilterCondition.NumberIsNotEmpty: return !!str;
+    }
+  }
+
+  // 复选框
+  if (condition === FilterCondition.CheckboxIsChecked) return cellValue === true || cellValue === 'true';
+  if (condition === FilterCondition.CheckboxIsUnchecked) return cellValue !== true && cellValue !== 'true';
+
+  // 选项类
+  if (isOptionCondition(condition)) {
+    switch (condition) {
+      case FilterCondition.OptionIs: return str === val;
+      case FilterCondition.OptionIsNot: return str !== val;
+      case FilterCondition.OptionContains: return str.includes(val);
+      case FilterCondition.OptionDoesNotContain: return !str.includes(val);
+      case FilterCondition.OptionIsEmpty: return !str;
+      case FilterCondition.OptionIsNotEmpty: return !!str;
+    }
+  }
+
+  // 日期类 — 简化为文本比较
+  if (isDateCondition(condition)) {
+    switch (condition) {
+      case FilterCondition.DateIsEmpty: return !str;
+      case FilterCondition.DateIsNotEmpty: return !!str;
+      default: return str.includes(val);
+    }
+  }
+
+  return true;
+};
+
+const isTextCondition = (c: FilterCondition) =>
+  [FilterCondition.TextContains, FilterCondition.TextDoesNotContain, FilterCondition.TextIs,
+   FilterCondition.TextIsNot, FilterCondition.TextStartsWith, FilterCondition.TextEndsWith,
+   FilterCondition.TextIsEmpty, FilterCondition.TextIsNotEmpty].includes(c);
+
+const isNumberCondition = (c: FilterCondition) =>
+  [FilterCondition.NumberEqual, FilterCondition.NumberNotEqual, FilterCondition.NumberLessThan,
+   FilterCondition.NumberGreaterThan, FilterCondition.NumberLessThanOrEqualTo,
+   FilterCondition.NumberGreaterThanOrEqualTo, FilterCondition.NumberIsEmpty,
+   FilterCondition.NumberIsNotEmpty].includes(c);
+
+const isOptionCondition = (c: FilterCondition) =>
+  [FilterCondition.OptionIs, FilterCondition.OptionIsNot, FilterCondition.OptionContains,
+   FilterCondition.OptionDoesNotContain, FilterCondition.OptionIsEmpty,
+   FilterCondition.OptionIsNotEmpty].includes(c);
+
+const isDateCondition = (c: FilterCondition) =>
+  [FilterCondition.DateIs, FilterCondition.DateBefore, FilterCondition.DateAfter,
+   FilterCondition.DateOnOrBefore, FilterCondition.DateOnOrAfter, FilterCondition.DateIsEmpty,
+   FilterCondition.DateIsNotEmpty, FilterCondition.DateIsWithin].includes(c);
+
+// ===== 排序比较 =====
+
+const compareValues = (a: any, b: any, fieldType?: FieldType): number => {
+  // 空值排到最后
+  const aEmpty = a === '' || a === null || a === undefined;
+  const bEmpty = b === '' || b === null || b === undefined;
+  if (aEmpty && bEmpty) return 0;
+  if (aEmpty) return 1;
+  if (bEmpty) return -1;
+
+  // 数字类型
+  if (fieldType === FieldType.Number) {
+    const na = parseFloat(String(a));
+    const nb = parseFloat(String(b));
+    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+  }
+
+  // 默认字符串比较
+  return String(a).localeCompare(String(b), 'zh-CN');
+};

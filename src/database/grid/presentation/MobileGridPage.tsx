@@ -2,7 +2,7 @@
 import { ExcelImporter } from "@/components/ExcelImporter";
 import { GridSize } from "@/database/grid/layout/sizes";
 import { useGridStore } from "@/store/useGridStore";
-import { DatabaseView, isFieldVisible } from "@/types/database";
+import { DatabaseView, isFieldVisible, FieldType } from "@/types/database";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState, useRef, useEffect } from "react";
@@ -15,12 +15,18 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { GestureDetector, Gesture } from "react-native-gesture-handler";
 import { DraggableGridHeader } from "./widgets/header/DraggableGridHeader";
 import { MobileGridFab } from "./widgets/fab/MobileGridFab";
-import { MobileGridRow } from "./widgets/row/MobileGridRow";
+import { DraggableRowList } from "./widgets/row/DraggableRowList";
+import { CellEditor } from "./widgets/cell/edit/CellEditor";
+import { ChecklistEditor } from "./widgets/cell/edit/ChecklistEditor";
+import { CellData } from "./widgets/cell/types";
 import { GridToolbar } from "./widgets/toolbar/GridToolbar";
 import { FieldListSheet } from "./widgets/toolbar/FieldListSheet";
 import { MoreMenu } from "./widgets/toolbar/MoreMenu";
+import { SortBottomSheet } from "@/mobile/presentation/database/filter/MobileSortBottomSheet";
+import { FilterBottomSheet } from "@/mobile/presentation/database/filter/MobileFilterBottomSheet";
 
 interface Props {
   view: DatabaseView;
@@ -41,10 +47,25 @@ export const MobileGridPage: React.FC<Props> = ({
   const rows = useGridStore((state) => state.rows);
   const isLoading = useGridStore((state) => state.isLoading);
   const createRow = useGridStore((state) => state.createRow);
+  const reorderRow = useGridStore((state) => state.reorderRow);
+  const updateCell = useGridStore((state) => state.updateCell);
 
   const [showExcelModal, setShowExcelModal] = useState(false);
   const [showFieldList, setShowFieldList] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showSort, setShowSort] = useState(false);
+  const [showFilter, setShowFilter] = useState(false);
+
+  // 行内编辑状态
+  const [editingCell, setEditingCell] = useState<{
+    rowId: string;
+    fieldId: string;
+    fieldType: FieldType;
+  } | null>(null);
+
+  const sorts = useGridStore((state) => state.sorts);
+  const filters = useGridStore((state) => state.filters);
+  const getSortedFilteredRows = useGridStore((state) => state.getSortedFilteredRows);
 
   // 打开行详情 - 对应 AppFlowy 的 context.push
   const handleOpenRowDetail = (rowId: string) => {
@@ -73,6 +94,23 @@ export const MobileGridPage: React.FC<Props> = ({
   // 普通新建行按钮
   const handleCreateRow = () => {
     createRow(true);
+  };
+
+  // 行内编辑保存（文本/数字直接在格子内编辑）
+  const handleInlineSave = (rowId: string, fieldId: string, value: any) => {
+    updateCell(rowId, fieldId, value);
+  };
+
+  // 单元格点击 — Checkbox 立即切换，文本/数字行内编辑，其他类型弹编辑器
+  const handleCellPress = (rowId: string, fieldId: string, fieldType: FieldType) => {
+    if (fieldType === FieldType.Checkbox) {
+      const store = useGridStore.getState();
+      const row = store.rows.find((r) => r.id === rowId);
+      const currentVal = row?.cells.get(fieldId)?.value;
+      updateCell(rowId, fieldId, !currentVal);
+    } else {
+      setEditingCell({ rowId, fieldId, fieldType });
+    }
   };
 
   const handleExcelImport = async (importedFields: any[], importedRows: any[]) => {
@@ -104,6 +142,9 @@ export const MobileGridPage: React.FC<Props> = ({
   const horizontalScrollRef = useRef<ScrollView>(null);
   const prevFieldCount = useRef(visibleFields.length);
 
+  // 纵向 ScrollView 手势引用，用于 blocksExternalGesture
+  const verticalScrollGesture = Gesture.Native();
+
   // 新增字段后自动滚动到最右
   useEffect(() => {
     if (visibleFields.length > prevFieldCount.current) {
@@ -117,34 +158,37 @@ export const MobileGridPage: React.FC<Props> = ({
   return (
     <SafeAreaView className="flex-1 bg-white">
       <View className="flex-1 bg-white">
-        {/* 固定顶部：工具栏 */}
-        <View className="flex-row items-center justify-between px-4 py-3 border-b border-[#e0e0e0]">
-          <View className="flex-row items-center flex-1">
-            {showBackButton && (
-              <TouchableOpacity onPress={() => router.back()} className="mr-2" activeOpacity={0.7}>
-                <Ionicons name="chevron-back" size={24} color="#333" />
-              </TouchableOpacity>
-            )}
-            <Text className="text-[17px] font-semibold text-[#333]" numberOfLines={1}>
-              {view.name}
-            </Text>
-          </View>
+        {/* Row 1: AppBar (h44) — 对应 AppFlowy FlowyAppBar */}
+        <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, borderBottomWidth: 0.5, borderBottomColor: '#E0E0E0' }}>
+          {showBackButton && (
+            <TouchableOpacity onPress={() => router.back()} style={{ width: 40, height: 44, justifyContent: 'center', alignItems: 'center' }} activeOpacity={0.7}>
+              <Ionicons name="chevron-back" size={22} color="#333" />
+            </TouchableOpacity>
+          )}
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '500', color: '#333', lineHeight: 18 }} numberOfLines={1}>
+            {view.name}
+          </Text>
+        </View>
+
+        {/* Row 2: MobileTabBarHeader — 对应 AppFlowy mobile_tab_bar_header.dart */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingLeft: 16, paddingTop: 14, paddingRight: 11 }}>
           <GridToolbar
-            onFilterPress={() => console.log("Filter")}
-            onSortPress={() => console.log("Sort")}
+            onFilterPress={() => setShowFilter(true)}
+            onSortPress={() => setShowSort(true)}
             onPropertiesPress={() => setShowFieldList(true)}
             onMorePress={() => setShowMoreMenu(true)}
             onExcelPress={() => setShowExcelModal(true)}
-            filterCount={0}
-            sortCount={0}
+            filterCount={filters.length}
+            sortCount={sorts.length}
           />
         </View>
 
-        {/* 纵向滚动容器 */}
-        <ScrollView
-          style={{ flex: 1 }}
-          showsVerticalScrollIndicator={false}
-        >
+        {/* 纵向滚动容器 — 用 Native 手势让 ScrollView 参与手势系统 */}
+        <GestureDetector gesture={verticalScrollGesture}>
+          <ScrollView
+            style={{ flex: 1 }}
+            showsVerticalScrollIndicator={false}
+          >
           {/* 横向滚动区域：表头 + 数据行 */}
           <ScrollView
             ref={horizontalScrollRef}
@@ -159,15 +203,17 @@ export const MobileGridPage: React.FC<Props> = ({
                 visibleFields={visibleFields}
               />
 
-              {/* 数据行列表 */}
-              {rows.map((row) => (
-                <MobileGridRow
-                  key={row.id}
-                  rowId={row.id}
-                  fields={fields}
-                  onPress={() => handleOpenRowDetail(row.id)}
-                />
-              ))}
+              {/* 数据行列表 — 排序/过滤激活时禁用拖拽 */}
+              <DraggableRowList
+                rows={getSortedFilteredRows()}
+                fields={fields}
+                onRowPress={handleOpenRowDetail}
+                onReorder={reorderRow}
+                onCellPress={handleCellPress}
+                onInlineSave={handleInlineSave}
+                disabled={sorts.length > 0 || filters.length > 0}
+                verticalScrollGesture={verticalScrollGesture}
+              />
 
               {/* 新建行按钮 - 对应 AppFlowy _AddRowButton */}
               {/* 底部间距 100px - 对应 AppFlowy GridSize.footerContentInsets，避免被 FAB 遮挡 */}
@@ -204,6 +250,7 @@ export const MobileGridPage: React.FC<Props> = ({
             </View>
           </ScrollView>
         </ScrollView>
+        </GestureDetector>
 
         {/* FAB Buttons */}
         {!shrinkWrap && (
@@ -233,6 +280,54 @@ export const MobileGridPage: React.FC<Props> = ({
           visible={showMoreMenu}
           onClose={() => setShowMoreMenu(false)}
         />
+
+        {/* 排序弹窗 */}
+        <SortBottomSheet
+          visible={showSort}
+          onClose={() => setShowSort(false)}
+        />
+
+        {/* 过滤弹窗 */}
+        <FilterBottomSheet
+          visible={showFilter}
+          onClose={() => setShowFilter(false)}
+        />
+
+        {/* 行内单元格编辑器 */}
+        {editingCell && (() => {
+          const row = rows.find((r) => r.id === editingCell.rowId);
+          const cellValue = row?.cells.get(editingCell.fieldId)?.value ?? '';
+
+          // Checklist 使用专用编辑器
+          if (editingCell.fieldType === FieldType.Checklist) {
+            return (
+              <ChecklistEditor
+                visible={true}
+                value={cellValue}
+                onClose={() => setEditingCell(null)}
+                onSave={(value: any) => {
+                  updateCell(editingCell.rowId, editingCell.fieldId, value);
+                }}
+              />
+            );
+          }
+
+          const cellData: CellData = { fieldId: editingCell.fieldId, value: cellValue };
+          const editingField = fields.find((f) => f.id === editingCell.fieldId);
+          return (
+            <CellEditor
+              visible={true}
+              cell={cellData}
+              fieldType={editingCell.fieldType}
+              field={editingField}
+              onClose={() => setEditingCell(null)}
+              onSave={(value: any) => {
+                updateCell(editingCell.rowId, editingCell.fieldId, value);
+                setEditingCell(null);
+              }}
+            />
+          );
+        })()}
       </View>
     </SafeAreaView>
   );

@@ -77,7 +77,7 @@ const FIELD_TYPE_META: Record<
     color: '#10B981',
   },
   [FieldType.Time]: { name: '时间', icon: 'time-outline', color: '#3B82F6' },
-  [FieldType.Media]: { name: '媒体', icon: 'image-outline', color: '#06B6D4' },
+  [FieldType.Media]: { name: 'File & Media', icon: 'image-outline', color: '#06B6D4' },
   [FieldType.LastEditedTime]: {
     name: '最后编辑时间',
     icon: 'time-outline',

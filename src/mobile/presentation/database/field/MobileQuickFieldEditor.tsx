@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Field, FieldType, isFieldVisible } from '@/types/database';
+import { FieldTypeGrid } from '@/database/grid/presentation/detail/FieldTypeGrid';
 
 interface Props {
   visible: boolean;
@@ -22,6 +23,7 @@ interface Props {
   onDuplicate: () => void;
   onDelete: () => void;
   onRename?: (name: string) => void;
+  onChangeType?: (newType: FieldType) => void;
 }
 
 export const MobileQuickFieldEditor: React.FC<Props> = ({
@@ -35,8 +37,10 @@ export const MobileQuickFieldEditor: React.FC<Props> = ({
   onDuplicate,
   onDelete,
   onRename,
+  onChangeType,
 }) => {
   const [fieldName, setFieldName] = useState(field.name);
+  const [showTypeGrid, setShowTypeGrid] = useState(false);
 
   const getFieldTypeIcon = (type: FieldType): string => {
     const iconMap: Record<number, string> = {
@@ -79,13 +83,22 @@ export const MobileQuickFieldEditor: React.FC<Props> = ({
         >
           {/* 字段名输入框 */}
           <View style={styles.fieldNameContainer}>
-            <View style={styles.fieldIcon}>
+            <TouchableOpacity
+              style={styles.fieldIcon}
+              onPress={() => setShowTypeGrid(true)}
+              disabled={field.isPrimary}
+            >
               <Ionicons
                 name={getFieldTypeIcon(field.type) as any}
                 size={18}
                 color="#666"
               />
-            </View>
+              {!field.isPrimary && (
+                <View style={styles.typeChangeIndicator}>
+                  <Ionicons name="swap-horizontal" size={10} color="#007AFF" />
+                </View>
+              )}
+            </TouchableOpacity>
             <TextInput
               style={styles.fieldNameInput}
               value={fieldName}
@@ -178,6 +191,24 @@ export const MobileQuickFieldEditor: React.FC<Props> = ({
           )}
         </TouchableOpacity>
       </TouchableOpacity>
+
+      {/* 字段类型选择 Modal */}
+      <Modal
+        visible={showTypeGrid}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTypeGrid(false)}
+      >
+        <FieldTypeGrid
+          onSelect={(type: FieldType) => {
+            setShowTypeGrid(false);
+            if (onChangeType) {
+              onChangeType(type);
+            }
+          }}
+          onClose={() => setShowTypeGrid(false)}
+        />
+      </Modal>
     </Modal>
   );
 };
@@ -234,6 +265,12 @@ const styles = StyleSheet.create({
     height: 24,
     justifyContent: 'center',
     alignItems: 'center',
+    position: 'relative' as const,
+  },
+  typeChangeIndicator: {
+    position: 'absolute' as const,
+    bottom: -2,
+    right: -4,
   },
   fieldNameInput: {
     flex: 1,

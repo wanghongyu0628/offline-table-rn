@@ -1,43 +1,110 @@
-// 移动端排序界面 - 对应 AppFlowy 的 sort_menu.dart
-import React, { useState } from 'react';
+// 移动端排序编辑器 - 对应 AppFlowy MobileSortEditor
+// 结构: BottomSheet 内 2 页 PageView（概览页 + 详情页），条件渲染模拟
+// 概览页: 卡片 "Sort by" + 两个并排按钮(字段/条件) + 垃圾桶删除
+// 详情页: SegmentedControl 方向切换 + "SORT BY" 分区 + 字段列表
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Modal,
+  FlatList,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Field, FieldType } from '@/types/database';
+import { Sort, SortCondition } from '@/database/grid/presentation/widgets/sort/SortTypes';
+import { useGridStore } from '@/store/useGridStore';
+import { getFieldIcon, getFieldColor } from '@/database/grid/presentation/widgets/cell/fieldIcon';
 
-interface SortInfo {
-  id: string;
-  fieldId: string;
-  fieldType: FieldType;
-  ascending: boolean;
-}
+// 页面类型
+type Page = 'overview' | 'detail';
 
 interface Props {
   visible: boolean;
   onClose: () => void;
-  fields: Field[];
-  sorts: SortInfo[];
-  onAddSort: (sort: Omit<SortInfo, 'id'>) => void;
-  onRemoveSort: (sortId: string) => void;
-  onClearAll: () => void;
 }
 
-export const SortBottomSheet: React.FC<Props> = ({
-  visible,
-  onClose,
-  fields,
-  sorts,
-  onAddSort,
-  onRemoveSort,
-  onClearAll,
-}) => {
-  const [showAddSort, setShowAddSort] = useState(false);
+export const SortBottomSheet: React.FC<Props> = ({ visible, onClose }) => {
+  const sorts = useGridStore((s) => s.sorts);
+  const fields = useGridStore((s) => s.fields);
+  const addSort = useGridStore((s) => s.addSort);
+  const removeSort = useGridStore((s) => s.removeSort);
+  const updateSort = useGridStore((s) => s.updateSort);
+
+  // 页面状态
+  const [page, setPage] = useState<Page>('overview');
+  const [editingSortId, setEditingSortId] = useState<string | null>(null);
+
+  // 创建状态
+  const [newFieldId, setNewFieldId] = useState<string | null>(null);
+  const [newCondition, setNewCondition] = useState<SortCondition>(SortCondition.Ascending);
+
+  const isCreating = page === 'detail' && editingSortId === null;
+  const isEditing = page === 'detail' && editingSortId !== null;
+
+  // 当前编辑的 sort
+  const editingSort = isEditing ? sorts.find((s) => s.id === editingSortId) : null;
+
+  // 详情页当前方向
+  const detailCondition = isEditing
+    ? (editingSort?.condition ?? SortCondition.Ascending)
+    : newCondition;
+  const detailFieldId = isEditing
+    ? (editingSort?.fieldId ?? '')
+    : (newFieldId ?? '');
+
+  // 开始创建
+  const handleStartCreate = useCallback(() => {
+    setEditingSortId(null);
+    setNewFieldId(null);
+    setNewCondition(SortCondition.Ascending);
+    setPage('detail');
+  }, []);
+
+  // 开始编辑 — 点击整个卡片
+  const handleStartEdit = useCallback((sortId: string) => {
+    setEditingSortId(sortId);
+    setPage('detail');
+  }, []);
+
+  // 返回概览
+  const handleBack = useCallback(() => {
+    setEditingSortId(null);
+    setNewFieldId(null);
+    setPage('overview');
+  }, []);
+
+  // 保存（仅创建时）
+  const handleSave = useCallback(() => {
+    if (newFieldId) {
+      addSort({ fieldId: newFieldId, condition: newCondition });
+    }
+    handleBack();
+  }, [newFieldId, newCondition, addSort, handleBack]);
+
+  // 方向切换
+  const handleDirectionChange = useCallback((condition: SortCondition) => {
+    if (isEditing && editingSortId) {
+      updateSort(editingSortId, { condition });
+    } else {
+      setNewCondition(condition);
+    }
+  }, [isEditing, editingSortId, updateSort]);
+
+  // 字段选择
+  const handleFieldSelect = useCallback((fieldId: string) => {
+    if (isEditing && editingSortId) {
+      updateSort(editingSortId, { fieldId });
+      // 编辑时选择后立即返回概览
+      handleBack();
+    } else {
+      setNewFieldId(fieldId);
+    }
+  }, [isEditing, editingSortId, updateSort, handleBack]);
+
+  // 已排序字段 ID 集合（用于禁用其他排序中已使用的字段）
+  const sortedFieldIds = new Set(sorts.map((s) => s.fieldId));
 
   return (
     <Modal
@@ -46,247 +113,209 @@ export const SortBottomSheet: React.FC<Props> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.modalContainer}>
+      <View style={s.overlay}>
         <TouchableOpacity
-          style={styles.modalOverlay}
+          style={s.backdrop}
           activeOpacity={1}
           onPress={onClose}
-        >
-          <View />
-        </TouchableOpacity>
+        />
+        <View style={s.sheet}>
+          <View style={s.dragHandle} />
 
-        <View style={styles.bottomSheet}>
-          {/* 顶部拖拽手柄 */}
-          <View style={styles.dragHandle} />
-
-          {/* 标题栏 */}
-          <View style={styles.header}>
-            <Text style={styles.title}>排序</Text>
-            <View style={styles.headerActions}>
-              {sorts.length > 0 && (
-                <TouchableOpacity
-                  style={styles.clearButton}
-                  onPress={onClearAll}
-                >
-                  <Text style={styles.clearButtonText}>清除全部</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-                <Ionicons name="close" size={24} color="#666" />
+          {/* 标题栏 — 对应 AppFlowy _Header (height 44, Stack) */}
+          <View style={s.header}>
+            {page !== 'overview' ? (
+              <TouchableOpacity onPress={handleBack} style={s.headerBackBtn}>
+                <Ionicons name="chevron-back" size={22} color="#333" />
               </TouchableOpacity>
-            </View>
+            ) : null}
+            <Text style={s.headerTitle}>Sort</Text>
+            {isCreating && (
+              <TouchableOpacity
+                style={[s.headerSaveBtn, !newFieldId && s.headerSaveBtnDisabled]}
+                onPress={handleSave}
+                disabled={!newFieldId}
+              >
+                <Text style={[s.headerSaveText, !newFieldId && s.headerSaveTextDisabled]}>
+                  Save
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
 
-          {/* 排序列表 */}
-          <ScrollView style={styles.content}>
-            {sorts.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="swap-vertical-outline" size={48} color="#ccc" />
-                <Text style={styles.emptyStateText}>添加排序条件</Text>
-                <Text style={styles.emptyStateSubtext}>
-                  对数据进行排序
-                </Text>
-              </View>
-            ) : (
-              sorts.map((sort, index) => {
-                const field = fields.find((f) => f.id === sort.fieldId);
-                return (
-                  <SortItem
-                    key={sort.id}
-                    index={index}
-                    field={field}
-                    ascending={sort.ascending}
-                    onToggle={() => {
-                      // TODO: 实现切换排序方向
-                      console.log('Toggle sort:', sort.id);
-                    }}
-                    onRemove={() => onRemoveSort(sort.id)}
-                  />
-                );
-              })
-            )}
+          {/* ===== 概览页 ===== */}
+          {page === 'overview' && (
+            <ScrollView style={s.overviewPage} showsVerticalScrollIndicator={false}>
+              {sorts.length === 0 ? (
+                // 空状态 — 对应 AppFlowy Center(sort_icon + "No sorts")
+                <View style={s.emptyState}>
+                  <Ionicons name="swap-vertical" size={60} color="#ccc" />
+                  <Text style={s.emptyText}>No sorts</Text>
+                </View>
+              ) : (
+                // 排序列表 — 对应 AppFlowy ReorderableListView
+                sorts.map((sort) => {
+                  const field = fields.find((f) => f.id === sort.fieldId);
+                  const iconName = getFieldIcon(field?.type ?? 0);
+                  const iconColor = getFieldColor(field?.type ?? 0);
+                  const conditionLabel = sort.condition === SortCondition.Ascending
+                    ? 'Ascending' : 'Descending';
 
-            {/* 添加排序按钮 */}
-            {!showAddSort ? (
-              <TouchableOpacity
-                style={styles.addSortButton}
-                onPress={() => setShowAddSort(true)}
-              >
-                <Ionicons name="add" size={20} color="#007AFF" />
-                <Text style={styles.addSortButtonText}>添加排序条件</Text>
+                  return (
+                    // 对应 AppFlowy _SortItem
+                    <View key={sort.id} style={s.sortCard}>
+                      {/* 删除按钮 — Positioned(right:8, top:6, 34x34, trash icon 18px) */}
+                      <TouchableOpacity
+                        style={s.cardDeleteBtn}
+                        onPress={() => removeSort(sort.id)}
+                      >
+                        <Ionicons name="trash-outline" size={18} color="#999" />
+                      </TouchableOpacity>
+
+                      {/* 卡片主体 — GestureDetector 包裹，点击进入详情 */}
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => handleStartEdit(sort.id)}
+                        style={s.cardBody}
+                      >
+                        {/* "Sort by" 标签 — FlowyText.medium(15px) + padding h12 */}
+                        <Text style={s.cardLabel}>Sort by</Text>
+
+                        {/* 两个并排按钮 — Row(Expanded + HSpace(6) + Expanded) */}
+                        <View style={s.cardButtonRow}>
+                          {/* 字段按钮 — h44, border 0.5, radius 10, surface bg */}
+                          <View style={s.innerButton}>
+                            <View style={s.innerButtonContent}>
+                              <Ionicons name={iconName as any} size={16} color={iconColor} />
+                              <Text style={s.innerButtonText} numberOfLines={1}>
+                                {field?.name || '未知字段'}
+                              </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="#999" />
+                          </View>
+
+                          <View style={s.cardButtonGap} />
+
+                          {/* 条件按钮 */}
+                          <View style={s.innerButton}>
+                            <View style={s.innerButtonContent}>
+                              <Text style={s.innerButtonText}>
+                                {conditionLabel}
+                              </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="#999" />
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })
+              )}
+
+              {/* 添加排序按钮 — 对应 AppFlowy _CreateSortButton */}
+              <TouchableOpacity style={s.addBtn} onPress={handleStartCreate}>
+                <Ionicons name="add" size={16} color="#333" />
+                <Text style={s.addBtnText}>Add sort</Text>
               </TouchableOpacity>
-            ) : (
-              <AddSortForm
-                fields={fields}
-                onAdd={(fieldId, ascending) => {
-                  onAddSort({
-                    fieldId,
-                    fieldType:
-                      fields.find((f) => f.id === fieldId)?.type ||
-                      FieldType.RichText,
-                    ascending,
-                  });
-                  setShowAddSort(false);
+            </ScrollView>
+          )}
+
+          {/* ===== 详情页 ===== */}
+          {page === 'detail' && (
+            <View style={s.detailPage}>
+              {/* 方向 SegmentedControl — 对应 AppFlowy DefaultTabController(TabBar) */}
+              <View style={s.segmentContainer}>
+                <View style={s.segmentRow}>
+                  <TouchableOpacity
+                    style={[
+                      s.segment,
+                      detailCondition === SortCondition.Ascending && s.segmentActive,
+                    ]}
+                    onPress={() => handleDirectionChange(SortCondition.Ascending)}
+                  >
+                    <Text style={[
+                      s.segmentText,
+                      detailCondition === SortCondition.Ascending && s.segmentTextActive,
+                    ]}>
+                      Ascending
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      s.segment,
+                      detailCondition === SortCondition.Descending && s.segmentActive,
+                    ]}
+                    onPress={() => handleDirectionChange(SortCondition.Descending)}
+                  >
+                    <Text style={[
+                      s.segmentText,
+                      detailCondition === SortCondition.Descending && s.segmentTextActive,
+                    ]}>
+                      Descending
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* "SORT BY" 分区标题 */}
+              <View style={s.sectionHeader}>
+                <Text style={s.sectionHeaderText}>SORT BY</Text>
+              </View>
+              <View style={s.sectionDivider} />
+
+              {/* 字段列表 — 对应 AppFlowy FlowyOptionTile.checkbox */}
+              <FlatList
+                data={fields}
+                keyExtractor={(f) => f.id}
+                renderItem={({ item: field }) => {
+                  const isSelected = field.id === detailFieldId;
+                  const isUsedInOtherSort = sortedFieldIds.has(field.id) && field.id !== detailFieldId;
+                  const disabled = isUsedInOtherSort;
+
+                  return (
+                    <TouchableOpacity
+                      style={s.fieldOption}
+                      onPress={() => !disabled && handleFieldSelect(field.id)}
+                      disabled={disabled}
+                    >
+                      <Ionicons
+                        name={getFieldIcon(field.type) as any}
+                        size={20}
+                        color={getFieldColor(field.type)}
+                      />
+                      <Text style={[s.fieldOptionText, disabled && s.fieldOptionTextDisabled]}>
+                        {field.name}
+                      </Text>
+                      {isSelected && (
+                        <Ionicons name="checkmark" size={20} color="#007AFF" />
+                      )}
+                    </TouchableOpacity>
+                  );
                 }}
-                onCancel={() => setShowAddSort(false)}
               />
-            )}
-          </ScrollView>
+            </View>
+          )}
         </View>
       </View>
     </Modal>
   );
 };
 
-// 排序项组件
-interface SortItemProps {
-  index: number;
-  field?: Field;
-  ascending: boolean;
-  onToggle: () => void;
-  onRemove: () => void;
-}
-
-const SortItem: React.FC<SortItemProps> = ({
-  index,
-  field,
-  ascending,
-  onToggle,
-  onRemove,
-}) => {
-  return (
-    <View style={styles.sortItem}>
-      {/* 序号 */}
-      <View style={styles.sortIndex}>
-        <Text style={styles.sortIndexText}>{index + 1}</Text>
-      </View>
-
-      <View style={styles.sortItemContent}>
-        <Text style={styles.sortFieldName}>{field?.name || '未知字段'}</Text>
-      </View>
-
-      {/* 切换排序方向 */}
-      <TouchableOpacity style={styles.sortToggleButton} onPress={onToggle}>
-        <Ionicons
-          name={ascending ? 'arrow-up' : 'arrow-down'}
-          size={20}
-          color="#666"
-        />
-      </TouchableOpacity>
-
-      {/* 删除按钮 */}
-      <TouchableOpacity style={styles.removeButton} onPress={onRemove}>
-        <Ionicons name="close-circle" size={24} color="#999" />
-      </TouchableOpacity>
-    </View>
-  );
-};
-
-// 添加排序表单
-interface AddSortFormProps {
-  fields: Field[];
-  onAdd: (fieldId: string, ascending: boolean) => void;
-  onCancel: () => void;
-}
-
-const AddSortForm: React.FC<AddSortFormProps> = ({ fields, onAdd, onCancel }) => {
-  const [selectedFieldId, setSelectedFieldId] = useState(fields[0]?.id || '');
-  const [ascending, setAscending] = useState(true);
-
-  return (
-    <View style={styles.addSortForm}>
-      {/* 字段选择 */}
-      <View style={styles.formRow}>
-        <Text style={styles.formLabel}>字段</Text>
-        <View style={styles.formValue}>
-          <Text style={styles.formValueText}>
-            {fields.find((f) => f.id === selectedFieldId)?.name}
-          </Text>
-          <Ionicons name="chevron-down" size={16} color="#666" />
-        </View>
-      </View>
-
-      {/* 排序方向选择 */}
-      <View style={styles.formRow}>
-        <Text style={styles.formLabel}>排序</Text>
-        <View style={styles.sortDirectionContainer}>
-          <TouchableOpacity
-            style={[
-              styles.sortDirectionButton,
-              ascending && styles.sortDirectionButtonActive,
-            ]}
-            onPress={() => setAscending(true)}
-          >
-            <Ionicons
-              name="arrow-up"
-              size={20}
-              color={ascending ? '#007AFF' : '#666'}
-            />
-            <Text
-              style={[
-                styles.sortDirectionText,
-                ascending && styles.sortDirectionTextActive,
-              ]}
-            >
-              升序
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.sortDirectionButton,
-              !ascending && styles.sortDirectionButtonActive,
-            ]}
-            onPress={() => setAscending(false)}
-          >
-            <Ionicons
-              name="arrow-down"
-              size={20}
-              color={!ascending ? '#007AFF' : '#666'}
-            />
-            <Text
-              style={[
-                styles.sortDirectionText,
-                !ascending && styles.sortDirectionTextActive,
-              ]}
-            >
-              降序
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* 操作按钮 */}
-      <View style={styles.formActions}>
-        <TouchableOpacity style={styles.cancelFormButton} onPress={onCancel}>
-          <Text style={styles.cancelFormButtonText}>取消</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.addFormButton}
-          onPress={() => onAdd(selectedFieldId, ascending)}
-        >
-          <Text style={styles.addFormButtonText}>添加</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-};
-
-const styles = StyleSheet.create({
-  modalContainer: {
+const s = StyleSheet.create({
+  overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
-  modalOverlay: {
+  backdrop: {
     flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
-  bottomSheet: {
+  sheet: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     paddingBottom: 34,
-    maxHeight: '80%',
+    height: '75%',
   },
   dragHandle: {
     width: 36,
@@ -294,195 +323,206 @@ const styles = StyleSheet.create({
     backgroundColor: '#c0c0c0',
     borderRadius: 2,
     alignSelf: 'center',
-    marginTop: 8,
-    marginBottom: 16,
+    marginTop: 10,
+    marginBottom: 12,
   },
+
+  // === Header (height 44, Stack) ===
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#333',
-  },
-  headerActions: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
-  clearButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
+  headerBackBtn: {
+    position: 'absolute',
+    left: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
-  clearButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#007AFF',
-  },
-  closeButton: {
-    padding: 4,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 40,
-    gap: 12,
-  },
-  emptyStateText: {
+  headerTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: '#333',
   },
-  emptyStateSubtext: {
-    fontSize: 14,
-    color: '#999',
+  headerSaveBtn: {
+    position: 'absolute',
+    right: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
   },
-  sortItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    gap: 12,
+  headerSaveBtnDisabled: {
+    opacity: 0.4,
   },
-  sortIndex: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#007AFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sortIndexText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  sortItemContent: {
-    flex: 1,
-  },
-  sortFieldName: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#333',
-  },
-  sortToggleButton: {
-    padding: 8,
-    marginRight: 4,
-  },
-  removeButton: {
-    padding: 4,
-  },
-  addSortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#007AFF',
-    borderRadius: 12,
-    gap: 8,
-  },
-  addSortButtonText: {
-    fontSize: 15,
+  headerSaveText: {
+    fontSize: 16,
     fontWeight: '500',
     color: '#007AFF',
   },
-  addSortForm: {
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    padding: 16,
-    gap: 16,
+  headerSaveTextDisabled: {
+    color: '#999',
   },
-  formRow: {
+
+  // === Overview Page ===
+  overviewPage: {
+    flex: 1,
+    paddingHorizontal: 16,
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 60,
     gap: 8,
   },
-  formLabel: {
-    fontSize: 13,
-    color: '#666',
+  emptyText: {
+    fontSize: 15,
+    color: '#999',
   },
-  formValue: {
+
+  // === Sort Card — 对应 _SortItem ===
+  sortCard: {
+    backgroundColor: '#F2F2F7',
+    borderRadius: 12,
+    marginVertical: 4,
+  },
+  cardDeleteBtn: {
+    position: 'absolute',
+    right: 8,
+    top: 6,
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  cardBody: {
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+  },
+  cardLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#333',
+    paddingHorizontal: 12,
+    marginBottom: 10,
+  },
+  cardButtonRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 4,
+  },
+  cardButtonGap: {
+    width: 6,
+  },
+
+  // === Inner Button (h44, border 0.5, radius 10, surface) ===
+  innerButton: {
+    flex: 1,
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#fff',
+    borderWidth: 0.5,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
   },
-  formValueText: {
+  innerButtonContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  innerButtonText: {
     fontSize: 15,
     color: '#333',
-  },
-  sortDirectionContainer: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  sortDirectionButton: {
     flex: 1,
+  },
+
+  // === Add Button (h44, border 0.5, radius 10) ===
+  addBtn: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    gap: 8,
+    gap: 6,
+    borderWidth: 0.5,
+    borderColor: '#E0E0E0',
+    borderRadius: 10,
+    marginHorizontal: 14,
+    marginVertical: 8,
   },
-  sortDirectionButtonActive: {
-    borderColor: '#007AFF',
-    backgroundColor: '#E3F2FD',
-  },
-  sortDirectionText: {
+  addBtnText: {
     fontSize: 15,
-    fontWeight: '500',
-    color: '#666',
+    color: '#333',
   },
-  sortDirectionTextActive: {
-    color: '#007AFF',
+
+  // === Detail Page ===
+  detailPage: {
+    flex: 1,
   },
-  formActions: {
+
+  // === Segmented Control — 对应 AppFlowy DefaultTabController(TabBar) ===
+  segmentContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 20,
+  },
+  segmentRow: {
     flexDirection: 'row',
+    backgroundColor: '#F2F2F7',
+    borderRadius: 10,
+    padding: 3,
+  },
+  segment: {
+    flex: 1,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
+  segmentActive: {
+    backgroundColor: '#fff',
+  },
+  segmentText: {
+    fontSize: 14,
+    color: '#999',
+  },
+  segmentTextActive: {
+    color: '#333',
+    fontWeight: '500',
+  },
+
+  // === Section Header ===
+  sectionHeader: {
+    paddingHorizontal: 16,
+    paddingBottom: 4,
+  },
+  sectionHeaderText: {
+    fontSize: 13,
+    color: '#999',
+  },
+  sectionDivider: {
+    height: 0.5,
+    backgroundColor: '#E0E0E0',
+  },
+
+  // === Field Option — 对应 FlowyOptionTile.checkbox ===
+  fieldOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     gap: 12,
-    marginTop: 8,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#E0E0E0',
   },
-  cancelFormButton: {
+  fieldOptionText: {
     flex: 1,
-    paddingVertical: 12,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  cancelFormButtonText: {
     fontSize: 15,
-    fontWeight: '600',
-    color: '#666',
+    color: '#333',
   },
-  addFormButton: {
-    flex: 1,
-    paddingVertical: 12,
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  addFormButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#fff',
+  fieldOptionTextDisabled: {
+    color: '#B0B0B0',
   },
 });

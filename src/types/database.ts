@@ -97,6 +97,9 @@ export interface Grid {
   createdAt: number;
   modifiedAt: number;
   sortOrder: number;
+  isFavorite: boolean;
+  isDeleted: boolean;
+  deletedAt?: number;
 }
 
 export interface DatabaseView {
