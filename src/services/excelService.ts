@@ -286,6 +286,68 @@ const toNativePath = (uri: string): string => {
   return uri;
 };
 
+// 日期格式检测：采样列数据判断是否为日期列
+// 常见日期格式：yyyy-MM-dd, yyyy/MM/dd, yyyy.MM.dd, dd/MM/yyyy, MM/dd/yyyy
+// 以及含时间的变体
+const DATE_PATTERNS = [
+  /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(\s\d{1,2}:\d{2}(:\d{2})?)?$/,  // yyyy-MM-dd / yyyy/MM/dd / yyyy.MM.dd
+  /^\d{1,2}[-/.]\d{1,2}[-/.]\d{4}(\s\d{1,2}:\d{2}(:\d{2})?)?$/,  // dd-MM-yyyy / MM-dd-yyyy
+  /^\d{4}年\d{1,2}月\d{1,2}日?(\s?\d{1,2}:\d{2}(:\d{2})?)?$/,      // yyyy年MM月dd日
+];
+
+const isDateString = (v: string): boolean => {
+  if (!v || v.trim().length < 6) return false;
+  return DATE_PATTERNS.some((p) => p.test(v.trim()));
+};
+
+// 采样行数据，返回需要标记为 DateTime 的列索引集合
+const detectDateColumns = (
+  headers: string[],
+  bodyRows: any[][],
+  sampleSize: number = 20,
+): Set<number> => {
+  const dateCols = new Set<number>();
+
+  for (let ci = 0; ci < headers.length; ci++) {
+    let dateCount = 0;
+    let nonEmptyCount = 0;
+    const limit = Math.min(sampleSize, bodyRows.length);
+
+    for (let ri = 0; ri < limit; ri++) {
+      const val = bodyRows[ri]?.[ci];
+      if (val === undefined || val === null || val === '') continue;
+      nonEmptyCount++;
+      if (typeof val === 'string' && isDateString(val)) {
+        dateCount++;
+      } else if (typeof val === 'number') {
+        // Excel 序列号日期（整数 1-2958465 对应 1900-9999 年）
+        if (val > 1000 && val < 2958466) {
+          dateCount++;
+        }
+      }
+    }
+
+    // 超过 60% 的非空值符合日期格式，判定为日期列
+    if (nonEmptyCount > 0 && dateCount / nonEmptyCount > 0.6) {
+      dateCols.add(ci);
+    }
+  }
+
+  return dateCols;
+};
+
+// 将 Excel 序列号日期转为 ISO 字符串（yyyy-MM-dd）
+const excelSerialToDate = (serial: number): string => {
+  // Excel 以 1900-01-01 为序号 1（含 1900 闰年 bug：序号 60 = 1900-02-29 不存在）
+  const epoch = new Date(1899, 11, 30); // 1899-12-30
+  const ms = epoch.getTime() + serial * 86400000;
+  const d = new Date(ms);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 // 大文件导入主函数
 const importFromLargeExcel = async (
   filePath: string,
@@ -330,17 +392,24 @@ const importFromLargeExcel = async (
     );
     const mediaColumns = detectMediaColumns(imageMap);
 
-    // 4) 构建 Field[]
+    // 4) 检测日期列
+    const dateColumns = detectDateColumns(headers, bodyRows);
+
+    // 5) 构建 Field[]
     const ts = Date.now();
     const fields: Field[] = headers.map((h, i) => ({
       id: `field_${ts}_${i}`,
       name: h || `Column ${i + 1}`,
-      type: (mediaColumns.has(i) || dispImgColumns.has(i)) ? FieldType.Media : FieldType.RichText,
+      type: (mediaColumns.has(i) || dispImgColumns.has(i))
+        ? FieldType.Media
+        : dateColumns.has(i)
+          ? FieldType.DateTime
+          : FieldType.RichText,
       visibility: 0 as any,
       isPrimary: i === 0,
     }));
 
-    // 5) 构建 Row[]
+    // 6) 构建 Row[]
     const rows: Row[] = bodyRows
       .filter((r) => r && r.some((v) => v !== ""))
       .map((dr, ri) => {
@@ -354,7 +423,12 @@ const importFromLargeExcel = async (
           if (images && images.length > 0) {
             cells.set(f.id, { fieldId: f.id, value: images });
           } else {
-            cells.set(f.id, { fieldId: f.id, value: cleanCellValue(dr[fi] || "") });
+            const raw = dr[fi] ?? '';
+            // 日期列：序列号数字转 ISO 字符串
+            const val = (f.type === FieldType.DateTime && typeof raw === 'number' && raw > 1000)
+              ? excelSerialToDate(raw)
+              : cleanCellValue(String(raw));
+            cells.set(f.id, { fieldId: f.id, value: val });
           }
         });
 
@@ -439,11 +513,18 @@ export const importFromExcel = async (
     );
     const mediaColumns = detectMediaColumns(imageMap);
 
-    // === 字段创建：含图片或 DISPIMG 的列映射为 FieldType.Media ===
+    // === 检测日期列 ===
+    const dateColumns = detectDateColumns(headers, dataRows);
+
+    // === 字段创建：图片 → Media，日期 → DateTime，其余 → RichText ===
     const fields: Field[] = headers.map((h, i) => ({
       id: `field_${Date.now()}_${i}`,
       name: h || `Column ${i + 1}`,
-      type: (mediaColumns.has(i) || dispImgColumns.has(i)) ? FieldType.Media : FieldType.RichText,
+      type: (mediaColumns.has(i) || dispImgColumns.has(i))
+        ? FieldType.Media
+        : dateColumns.has(i)
+          ? FieldType.DateTime
+          : FieldType.RichText,
       visibility: 0 as any,
       isPrimary: i === 0,
     }));
@@ -464,7 +545,12 @@ export const importFromExcel = async (
           if (images && images.length > 0) {
             cells.set(f.id, { fieldId: f.id, value: images });
           } else {
-            cells.set(f.id, { fieldId: f.id, value: cleanCellValue(dr[fi] || "") });
+            const raw = dr[fi] ?? '';
+            // 日期列：序列号数字转 ISO 字符串
+            const val = (f.type === FieldType.DateTime && typeof raw === 'number' && raw > 1000)
+              ? excelSerialToDate(raw)
+              : cleanCellValue(String(raw));
+            cells.set(f.id, { fieldId: f.id, value: val });
           }
         });
 

@@ -1,20 +1,18 @@
 // 移动端Grid行组件 - 参考 AppFlowy 的 mobile_row.dart
 // 性能优化: React.memo + Zustand 精确 selector + ref 稳定回调
+// 行内编辑: 文本/数字类型选中后直接在单元格内编辑
 import React, { useCallback, useRef } from "react";
 import { View } from "react-native";
 import { useGridStore } from "@/store/useGridStore";
 import { Field, FieldType } from "@/types/database";
 import { GridSize } from "@/database/grid/layout/sizes";
-import { CellContainer, CellData } from "../cell";
+import { CellContainer, CellData, isInlineEditableType } from "../cell";
 
 interface Props {
   rowId: string;
   fields: Field[];
-  /** 稳定回调：点击行（primary 字段或整行） */
   onRowPress: (rowId: string) => void;
-  /** 稳定回调：点击非 primary 单元格 */
   onCellPress?: (rowId: string, fieldId: string, fieldType: FieldType) => void;
-  /** 拖拽模式下跳过左侧 padding */
   skipLeftPadding?: boolean;
 }
 
@@ -25,26 +23,22 @@ const MobileGridRow: React.FC<Props> = ({
   onCellPress,
   skipLeftPadding = false,
 }) => {
-  // 精确 selector：只取当前行数据
   const row = useGridStore(
     useCallback((state) => state.rows.find((r) => r.id === rowId), [rowId])
   );
 
-  // 精确订阅：只关心当前行是否有 cell 被选中
-  const isSelectedRow = useGridStore(
-    useCallback((s) => s.selectedCell?.rowId === rowId, [rowId]),
+  const selectedCell = useGridStore(
+    useCallback((s) => s.selectedCell, [])
   );
-  const selectedFieldId = isSelectedRow
-    ? useGridStore.getState().selectedCell?.fieldId
-    : null;
 
-  // 用 ref 保持最新的回调引用，避免子组件因闭包变化而重渲染
+  const isSelectedRow = selectedCell?.rowId === rowId;
+  const selectedFieldId = isSelectedRow ? selectedCell?.fieldId : null;
+
   const onRowPressRef = useRef(onRowPress);
   onRowPressRef.current = onRowPress;
   const onCellPressRef = useRef(onCellPress);
   onCellPressRef.current = onCellPress;
 
-  // 稳定的行级回调 — 只创建一次，rowId 不变则引用不变
   const handleRowPress = useCallback(() => {
     onRowPressRef.current?.(rowId);
   }, [rowId]);
@@ -56,6 +50,19 @@ const MobileGridRow: React.FC<Props> = ({
     [rowId]
   );
 
+  // 行内编辑保存
+  const handleInlineSave = useCallback(
+    (fieldId: string, value: any) => {
+      useGridStore.getState().updateCell(rowId, fieldId, value);
+    },
+    [rowId]
+  );
+
+  // 行内编辑结束（取消选中）
+  const handleInlineDone = useCallback(() => {
+    useGridStore.getState().setSelectedCell(null);
+  }, []);
+
   if (!row) return null;
 
   const renderCells = () => (
@@ -65,6 +72,7 @@ const MobileGridRow: React.FC<Props> = ({
         const cellData: CellData = { fieldId: field.id, value: cell?.value };
         const isPrimary = field.isPrimary;
         const isSelected = isSelectedRow && selectedFieldId === field.id;
+        const canInlineEdit = !isPrimary && isSelected && isInlineEditableType(field.type);
 
         return (
           <CellContainer
@@ -85,6 +93,9 @@ const MobileGridRow: React.FC<Props> = ({
               useGridStore.getState().setSelectedCell({ rowId, fieldId: field.id });
             }}
             isSelected={isSelected}
+            isEditing={canInlineEdit}
+            onInlineSave={(value) => handleInlineSave(field.id, value)}
+            onInlineDone={handleInlineDone}
           />
         );
       })}
@@ -120,6 +131,5 @@ const MobileGridRow: React.FC<Props> = ({
   );
 };
 
-// React.memo：props 不变时跳过重渲染
 export const MemoizedGridRow = React.memo(MobileGridRow);
 export { MemoizedGridRow as MobileGridRow };

@@ -140,7 +140,8 @@ export const ExcelImporter: React.FC<Props> = ({
         return;
       }
 
-      const fileName = `export_${Date.now()}.xlsx`;
+      const safeName = (viewName || 'export').replace(/[\/\\:*?"<>|]/g, '_');
+      const fileName = `${safeName}_${Date.now()}.xlsx`;
       const fileUri = await exportToExcel(fields, rows, fileName, (percent, message) => {
         setProgress({ percent, message });
       });

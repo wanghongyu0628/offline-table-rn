@@ -24,6 +24,7 @@ import { router } from 'expo-router';
 
 interface Props {
   visibleFields: Field[];
+  onDragStateChange?: (dragging: boolean) => void;
 }
 
 const FIELD_WIDTH = 200;
@@ -37,7 +38,8 @@ const DraggableFieldButton: React.FC<{
   horizontalGesture: any;
   onPress: (field: Field) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
-}> = ({ field, index, totalCount, minTargetIndex, horizontalGesture, onPress, onReorder }) => {
+  onDragStateChange?: (dragging: boolean) => void;
+}> = ({ field, index, totalCount, minTargetIndex, horizontalGesture, onPress, onReorder, onDragStateChange }) => {
   const iconColor = getFieldColor(field.type);
   const iconName = getFieldIcon(field.type);
 
@@ -52,6 +54,7 @@ const DraggableFieldButton: React.FC<{
     .blocksExternalGesture(horizontalGesture)
     .onStart(() => {
       isActive.value = true;
+      if (onDragStateChange) runOnJS(onDragStateChange)(true);
     })
     .onUpdate((event) => {
       translateX.value = event.translationX;
@@ -66,10 +69,12 @@ const DraggableFieldButton: React.FC<{
 
       isActive.value = false;
       translateX.value = 0;
+      if (onDragStateChange) runOnJS(onDragStateChange)(false);
     })
     .onFinalize(() => {
       isActive.value = false;
       translateX.value = 0;
+      if (onDragStateChange) runOnJS(onDragStateChange)(false);
     });
 
   const animatedStyle = useAnimatedStyle(() => {
@@ -154,7 +159,7 @@ const fieldStyles = StyleSheet.create({
 });
 
 // 主组件
-export const DraggableGridHeader: React.FC<Props> = ({ visibleFields }) => {
+export const DraggableGridHeader: React.FC<Props> = ({ visibleFields, onDragStateChange }) => {
   const toggleFieldVisibility = useGridStore((s) => s.toggleFieldVisibility);
   const deleteField = useGridStore((s) => s.deleteField);
   const createField = useGridStore((s) => s.createField);
@@ -294,6 +299,7 @@ export const DraggableGridHeader: React.FC<Props> = ({ visibleFields }) => {
               horizontalGesture={horizontalScrollGesture}
               onPress={handleFieldPress}
               onReorder={reorderField}
+              onDragStateChange={onDragStateChange}
             />
           )
         ))}

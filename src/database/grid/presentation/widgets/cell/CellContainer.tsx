@@ -1,5 +1,5 @@
-// 单元格容器 - Grid 页面所有类型统一由 CellEditor Modal 编辑
-// 无行内 TextInput，显示态只用 Text（轻量，零原生输入框开销）
+// 单元格容器 - Grid 页面统一容器
+// 文本/数字类型支持行内编辑（isEditing → TextInput），其他类型走 Modal
 import React from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { FieldType } from '@/types/database';
@@ -12,15 +12,30 @@ import { CheckboxCell } from './CheckboxCell';
 import { ChecklistCell } from './ChecklistCell';
 import { MediaCell } from './MediaCell';
 
+// 支持行内编辑的字段类型
+const INLINE_EDITABLE = new Set<FieldType>([
+  FieldType.RichText,
+  FieldType.Number,
+  FieldType.URL,
+  FieldType.Email,
+  FieldType.PhoneNumber,
+]);
+
+export const isInlineEditableType = (type: FieldType): boolean =>
+  INLINE_EDITABLE.has(type);
+
 interface Props {
   data: CellData;
   fieldType: FieldType;
   isPrimary?: boolean;
-  /** 当前单元格被选中 — 蓝色背景高亮 */
   isSelected?: boolean;
   onPress?: () => void;
   onSelect?: () => void;
   width?: number;
+  /** 行内编辑态 */
+  isEditing?: boolean;
+  onInlineSave?: (value: any) => void;
+  onInlineDone?: () => void;
 }
 
 export const CellContainer = React.memo<Props>(({
@@ -31,13 +46,41 @@ export const CellContainer = React.memo<Props>(({
   onPress,
   onSelect,
   width = 200,
+  isEditing = false,
+  onInlineSave,
+  onInlineDone,
 }) => {
+  const isInline = isInlineEditableType(fieldType);
+
   const renderCell = () => {
     switch (fieldType) {
       case FieldType.RichText:
-        return <TextCell data={data} isPrimary={isPrimary} fieldType={fieldType} onPress={onPress} onSelect={onSelect} />;
+      case FieldType.URL:
+      case FieldType.Email:
+      case FieldType.PhoneNumber:
+        return (
+          <TextCell
+            data={data}
+            isPrimary={isPrimary}
+            fieldType={fieldType}
+            onPress={onPress}
+            onSelect={onSelect}
+            onSave={onInlineSave}
+            isEditing={isEditing && isInline}
+            onDone={onInlineDone}
+          />
+        );
       case FieldType.Number:
-        return <NumberCell data={data} onPress={onPress} onSelect={onSelect} />;
+        return (
+          <NumberCell
+            data={data}
+            onPress={onPress}
+            onSelect={onSelect}
+            onSave={onInlineSave}
+            isEditing={isEditing && isInline}
+            onDone={onInlineDone}
+          />
+        );
       case FieldType.DateTime:
       case FieldType.LastEditedTime:
       case FieldType.CreatedTime:
@@ -52,10 +95,6 @@ export const CellContainer = React.memo<Props>(({
         return <ChecklistCell data={data} onPress={onPress} />;
       case FieldType.Media:
         return <MediaCell data={data} onPress={onPress} />;
-      case FieldType.URL:
-      case FieldType.Email:
-      case FieldType.PhoneNumber:
-        return <TextCell data={data} fieldType={fieldType} onPress={onPress} onSelect={onSelect} />;
       case FieldType.Relation:
       case FieldType.Summary:
         return <TextCell data={data} onPress={onPress} />;
@@ -77,8 +116,17 @@ export const CellContainer = React.memo<Props>(({
     backgroundColor: isSelected ? '#E3F2FD' : 'transparent',
   };
 
-  // 主字段点击整行进入详情，其他类型走 onPress 弹 Modal
+  // 主字段点击整行进入详情
   if (isPrimary) {
+    return (
+      <View style={cellStyle}>
+        {renderCell()}
+      </View>
+    );
+  }
+
+  // 编辑态不包裹 TouchableOpacity，让 TextInput 直接接收触摸事件
+  if (isEditing) {
     return (
       <View style={cellStyle}>
         {renderCell()}

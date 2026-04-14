@@ -9,6 +9,8 @@ import {
   TouchableOpacity,
   Text,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Field, FieldType } from '@/types/database';
@@ -120,7 +122,10 @@ export const CellEditor: React.FC<Props> = ({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.overlay}>
+      <KeyboardAvoidingView
+        style={s.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={onClose} />
         <View style={s.sheet}>
           <View style={s.dragHandle} />
@@ -136,7 +141,7 @@ export const CellEditor: React.FC<Props> = ({
             {renderEditor()}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

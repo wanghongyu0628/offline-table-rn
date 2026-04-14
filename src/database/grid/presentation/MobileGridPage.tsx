@@ -29,9 +29,16 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, {
+  useAnimatedScrollHandler,
+  useAnimatedRef,
+  scrollTo,
+  useSharedValue,
+} from "react-native-reanimated";
 import { CellEditor } from "./widgets/cell/edit/CellEditor";
 import { ChecklistEditor } from "./widgets/cell/edit/ChecklistEditor";
 import { CellData } from "./widgets/cell/types";
+import { isInlineEditableType } from "./widgets/cell/CellContainer";
 import { MobileGridFab } from "./widgets/fab/MobileGridFab";
 import { DraggableGridHeader } from "./widgets/header/DraggableGridHeader";
 import { MobileGridRow } from "./widgets/row/MobileGridRow";
@@ -117,6 +124,68 @@ export const MobileGridPage: React.FC<Props> = ({
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSort, setShowSort] = useState(false);
   const [showFilter, setShowFilter] = useState(false);
+  const [headerDragActive, setHeaderDragActive] = useState(false);
+
+  // 行内编辑状态（UI 线程用，拦截 auto-scroll）
+  const selectedCell = useGridStore((s) => s.selectedCell);
+  const isInlineEditing = selectedCell !== null &&
+    isInlineEditableType(fields.find((f) => f.id === selectedCell.fieldId)?.type ?? FieldType.RichText);
+
+  // === 水平滚动同步（UI 线程 — 仅从用户正在拖动的一方同步，编辑态拦截 auto-scroll） ===
+
+  const headerScrollRef = useAnimatedRef<ScrollView>();
+  const contentScrollRef = useAnimatedRef<ScrollView>();
+  const activeScroller = useSharedValue<'none' | 'header' | 'content'>('none');
+  const savedScrollX = useSharedValue(0);
+  const inlineEditingSV = useSharedValue(false);
+  const isCorrectingSV = useSharedValue(false);
+
+  // 同步 JS 的 isInlineEditing → UI 线程 shared value
+  useEffect(() => {
+    inlineEditingSV.value = isInlineEditing;
+  }, [isInlineEditing]);
+
+  // 表头滚动 → 同步内容区
+  const headerScrollHandler = useAnimatedScrollHandler({
+    onBeginDrag: () => { activeScroller.value = 'header'; },
+    onMomentumEnd: () => { activeScroller.value = 'none'; },
+    onScroll: (event) => {
+      const x = event.contentOffset.x;
+      if (activeScroller.value === 'header') {
+        savedScrollX.value = x;
+        scrollTo(contentScrollRef, x, 0, false);
+      }
+    },
+  });
+
+  // 内容区水平滚动 → 同步表头；编辑态拦截 auto-scroll 弹回原位
+  const contentHorizontalScrollHandler = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      activeScroller.value = 'content';
+      isCorrectingSV.value = false;
+    },
+    onMomentumEnd: () => { activeScroller.value = 'none'; },
+    onScroll: (event) => {
+      const x = event.contentOffset.x;
+      // 用户正在拖动 → 正常同步
+      if (activeScroller.value === 'content') {
+        savedScrollX.value = x;
+        scrollTo(headerScrollRef, x, 0, false);
+        return;
+      }
+      // 纠正滚动触发的 onScroll → 忽略
+      if (isCorrectingSV.value) {
+        isCorrectingSV.value = false;
+        return;
+      }
+      // 非用户拖动（Android auto-scroll-to-focus）：编辑态弹回原位
+      if (inlineEditingSV.value && Math.abs(x - savedScrollX.value) > 0.5) {
+        isCorrectingSV.value = true;
+        scrollTo(contentScrollRef, savedScrollX.value, 0, false);
+        scrollTo(headerScrollRef, savedScrollX.value, 0, false);
+      }
+    },
+  });
   const [editingCell, setEditingCell] = useState<{
     rowId: string;
     fieldId: string;
@@ -164,8 +233,13 @@ export const MobileGridPage: React.FC<Props> = ({
         const row = store.rows.find((r) => r.id === rowId);
         const currentVal = row?.cells.get(fieldId)?.value;
         updateCell(rowId, fieldId, !currentVal);
+      } else if ([
+        FieldType.RichText, FieldType.Number, FieldType.URL,
+        FieldType.Email, FieldType.PhoneNumber,
+      ].includes(fieldType)) {
+        // 文本/数字类型：行内编辑（选中即编辑），不弹 Modal
       } else {
-        // 所有类型统一弹 Modal 编辑
+        // 其他类型弹 Modal 编辑
         setEditingCell({ rowId, fieldId, fieldType });
       }
     },
@@ -204,42 +278,6 @@ export const MobileGridPage: React.FC<Props> = ({
   const contentContentStyle = useMemo(
     () => ({ width: contentWidth }),
     [contentWidth],
-  );
-
-  // === 水平滚动同步（仅 2 个 ScrollView：表头 + 内容区） ===
-
-  const scrollXRef = useRef(0);
-  const syncingRef = useRef(false);
-  const headerScrollRef = useRef<ScrollView>(null);
-  const contentScrollRef = useRef<ScrollView>(null);
-
-  // 表头滚动回调 — 稳定引用，不写在 JSX 里
-  const handleHeaderScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const x = e.nativeEvent.contentOffset.x;
-      // 跳过微小偏移，减少不必要的 scrollTo 调用
-      if (Math.abs(x - scrollXRef.current) < 0.5) return;
-      if (syncingRef.current) return;
-      syncingRef.current = true;
-      scrollXRef.current = x;
-      contentScrollRef.current?.scrollTo?.({ x, animated: false });
-      requestAnimationFrame(() => { syncingRef.current = false; });
-    },
-    [],
-  );
-
-  // 内容区水平滚动回调 — 稳定引用
-  const handleContentHorizontalScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const x = e.nativeEvent.contentOffset.x;
-      if (Math.abs(x - scrollXRef.current) < 0.5) return;
-      if (syncingRef.current) return;
-      syncingRef.current = true;
-      scrollXRef.current = x;
-      headerScrollRef.current?.scrollTo?.({ x, animated: false });
-      requestAnimationFrame(() => { syncingRef.current = false; });
-    },
-    [],
   );
 
   // 新增字段后自动滚动到最右
@@ -423,18 +461,19 @@ export const MobileGridPage: React.FC<Props> = ({
         </View>
 
         {/* Row 3: 固定表头 — 在垂直滚动区域外，不随纵向滚动 */}
-        <ScrollView
+        <Animated.ScrollView
           ref={headerScrollRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={headerContentStyle}
           style={{ maxHeight: 48 }}
-          scrollEventThrottle={64}
-          onScroll={handleHeaderScroll}
+          scrollEventThrottle={16}
+          onScroll={headerScrollHandler}
+          scrollEnabled={!headerDragActive}
           removeClippedSubviews={true}
         >
-          <DraggableGridHeader visibleFields={visibleFields} />
-        </ScrollView>
+          <DraggableGridHeader visibleFields={visibleFields} onDragStateChange={setHeaderDragActive} />
+        </Animated.ScrollView>
 
         {/* Row 4: 内容区 — 垂直滚动（虚拟化）+ 水平滚动（同步表头） */}
         <ScrollView
@@ -443,13 +482,14 @@ export const MobileGridPage: React.FC<Props> = ({
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
         >
-          <ScrollView
+          <Animated.ScrollView
             ref={contentScrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={contentContentStyle}
-            scrollEventThrottle={64}
-            onScroll={handleContentHorizontalScroll}
+            scrollEventThrottle={16}
+            onScroll={contentHorizontalScrollHandler}
+            scrollEnabled={!headerDragActive}
             nestedScrollEnabled
             removeClippedSubviews={true}
           >
@@ -503,7 +543,7 @@ export const MobileGridPage: React.FC<Props> = ({
                 <View style={{ width: GridSize.horizontalHeaderPadding }} />
               </View>
             </View>
-          </ScrollView>
+          </Animated.ScrollView>
         </ScrollView>
 
         {/* FAB */}

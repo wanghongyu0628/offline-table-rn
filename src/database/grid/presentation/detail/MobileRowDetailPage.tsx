@@ -5,7 +5,7 @@
 // 1. 以 rowId 为锚点跟踪当前位置（非 index），与 AppFlowy currentRowId 一致
 // 2. rows 用 useMemo + rowIdKey 依赖，cell 编辑不触发 data 变化
 // 3. 所有 FlatList 回调 useCallback，防止 inline function 引发整页重渲染
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, FlatList, Dimensions, ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGridStore } from '@/store/useGridStore';
@@ -24,18 +24,30 @@ interface Props {
 export const MobileRowDetailPage: React.FC<Props> = ({ rowId, onBack }) => {
   const deleteRow = useGridStore((s) => s.deleteRow);
 
-  // rowIdKey: 只有行增删时才变 → rows memo 稳定 → FlatList data 不变 → 不会重建页面
+  // 订阅排序/过滤状态变化，确保 rows memo 及时刷新
   const rowIdKey = useGridStore((s) => s.rows.map((r) => r.id).join(','));
+  const sorts = useGridStore((s) => s.sorts);
+  const filters = useGridStore((s) => s.filters);
   const rows = useMemo(() => {
     return useGridStore.getState().getSortedFilteredRows();
-  }, [rowIdKey]);
+  }, [rowIdKey, sorts, filters]);
 
   // 以 rowId 为锚点（对应 AppFlowy MobileRowDetailState.currentRowId）
-  // rowId 不随排序/增删变化而失效，index 从 rowId 派生
   const currentRowIdRef = useRef(rowId);
   const [currentRowId, setCurrentRowId] = useState(() => {
     return rows.some((r) => r.id === rowId) ? rowId : (rows[0]?.id ?? '');
   });
+
+  // rowId prop 变化时（路由复用组件）同步更新锚点
+  useEffect(() => {
+    const newRows = useGridStore.getState().getSortedFilteredRows();
+    const exists = newRows.some((r) => r.id === rowId);
+    const targetId = exists ? rowId : (newRows[0]?.id ?? '');
+    if (targetId !== currentRowIdRef.current) {
+      currentRowIdRef.current = targetId;
+      setCurrentRowId(targetId);
+    }
+  }, [rowId]);
 
   // 从 rowId 派生 index — 每次渲染重新计算，保证与 rows 一致
   // 对应 AppFlowy: state.rowInfos.indexWhere((r) => r.rowId == currentRowId)
@@ -172,7 +184,7 @@ export const MobileRowDetailPage: React.FC<Props> = ({ rowId, onBack }) => {
           initialNumToRender={5}
           maxToRenderPerBatch={5}
           windowSize={21}
-          removeClippedSubviews={false}
+          removeClippedSubviews={true}
           style={{ flex: 1 }}
         />
 

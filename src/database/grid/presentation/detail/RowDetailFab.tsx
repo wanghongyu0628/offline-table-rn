@@ -10,7 +10,7 @@ interface Props {
   onNext: () => void;
 }
 
-export const RowDetailFab: React.FC<Props> = ({
+export const RowDetailFab = React.memo<Props>(({
   currentIndex,
   totalCount,
   onPrevious,
@@ -22,16 +22,39 @@ export const RowDetailFab: React.FC<Props> = ({
   const canNext = currentIndex < totalCount - 1;
 
   return (
-    <View className="absolute bottom-6 right-4 pointer-events-box-none">
+    <View
+      style={{
+        position: 'absolute',
+        bottom: 24,
+        right: 16,
+        // 防止 Android 拖影：不透明背景 + overflow hidden + 固定尺寸
+        backgroundColor: 'transparent',
+        pointerEvents: 'box-none',
+      }}
+      collapsable={false}
+    >
       <View
-        className="flex-row items-center bg-white rounded-full px-2 shadow-lg border border-[#e5e5e5]"
-        style={{ elevation: 8 }}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: '#FFFFFF',
+          borderRadius: 24,
+          paddingHorizontal: 8,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.15,
+          shadowRadius: 8,
+          elevation: 8,
+          borderWidth: 1,
+          borderColor: '#e5e5e5',
+          overflow: 'hidden',
+        }}
       >
         {/* 上一行 */}
         <TouchableOpacity
           onPress={onPrevious}
           disabled={!canPrev}
-          className="w-12 h-12 items-center justify-center"
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
           activeOpacity={canPrev ? 0.7 : 1}
         >
           <Ionicons
@@ -42,7 +65,7 @@ export const RowDetailFab: React.FC<Props> = ({
         </TouchableOpacity>
 
         {/* 计数 */}
-        <Text className="mx-3 text-[14px] font-medium text-[#333]">
+        <Text style={{ marginHorizontal: 12, fontSize: 14, fontWeight: '500', color: '#333' }}>
           {currentIndex + 1} / {totalCount}
         </Text>
 
@@ -50,7 +73,7 @@ export const RowDetailFab: React.FC<Props> = ({
         <TouchableOpacity
           onPress={onNext}
           disabled={!canNext}
-          className="w-12 h-12 items-center justify-center"
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
           activeOpacity={canNext ? 0.7 : 1}
         >
           <Ionicons
@@ -62,4 +85,4 @@ export const RowDetailFab: React.FC<Props> = ({
       </View>
     </View>
   );
-};
+});
