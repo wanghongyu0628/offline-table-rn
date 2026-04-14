@@ -34,7 +34,7 @@ interface Props {
   onPress?: () => void;
 }
 
-export const ChecklistCell: React.FC<Props> = ({ data, onPress }) => {
+export const ChecklistCell = React.memo<Props>(({ data, onPress }) => {
   const { items } = parseChecklistValue(data.value);
   const total = items.length;
   const checked = items.filter((item) => item.checked).length;
@@ -59,7 +59,7 @@ export const ChecklistCell: React.FC<Props> = ({ data, onPress }) => {
       </Text>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

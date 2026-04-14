@@ -8,9 +8,16 @@ const DB_NAME = 'offline_grid.db';
 let _idCounter = 0;
 const uniqueId = (prefix: string) => `${prefix}_${Date.now()}_${++_idCounter}`;
 
-// 获取数据库实例
-const getDatabase = async () => {
-  return await SQLite.openDatabaseAsync(DB_NAME);
+// 单例数据库连接 — 避免 Android 上反复 open 导致 NullPointerException
+let dbInstance: SQLite.SQLiteDatabase | null = null;
+let dbInitPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
+  if (dbInstance) return dbInstance;
+  if (dbInitPromise) return dbInitPromise;
+  dbInitPromise = SQLite.openDatabaseAsync(DB_NAME);
+  dbInstance = await dbInitPromise;
+  return dbInstance;
 };
 
 // 初始化数据库表
@@ -266,28 +273,36 @@ export const reorderFields = async (gridId: string, fieldIds: string[]): Promise
 
 export const getRows = async (gridId: string): Promise<Row[]> => {
   const db = await getDatabase();
-  const rows = await db.getAllAsync<any>(
-    'SELECT * FROM rows WHERE grid_id = ? ORDER BY row_order ASC',
-    [gridId]
-  );
 
-  const result: Row[] = [];
+  // 批量查询：2 次 SQL 替代 N+1 次
+  const [rows, allCells] = await Promise.all([
+    db.getAllAsync<any>(
+      'SELECT * FROM rows WHERE grid_id = ? ORDER BY row_order ASC',
+      [gridId]
+    ),
+    db.getAllAsync<any>(
+      'SELECT * FROM cells WHERE grid_id = ?',
+      [gridId]
+    ),
+  ]);
 
-  for (const row of rows) {
-    const cells = await db.getAllAsync<any>(
-      'SELECT * FROM cells WHERE row_id = ?',
-      [row.id]
-    );
+  // 内存分组：按 row_id 归类 cells
+  const cellsByRow = new Map<string, any[]>();
+  for (const c of allCells) {
+    if (!cellsByRow.has(c.row_id)) cellsByRow.set(c.row_id, []);
+    cellsByRow.get(c.row_id)!.push(c);
+  }
 
+  return rows.map((row: any) => {
     const cellMap = new Map<string, Cell>();
-    for (const cell of cells) {
+    const rowCells = cellsByRow.get(row.id) || [];
+    for (const cell of rowCells) {
       cellMap.set(cell.field_id, {
         fieldId: cell.field_id,
         value: deserializeValue(cell.value, cell.data_type),
       });
     }
-
-    result.push({
+    return {
       id: row.id,
       cells: cellMap,
       createdAt: row.created_at,
@@ -295,10 +310,8 @@ export const getRows = async (gridId: string): Promise<Row[]> => {
       height: row.height,
       visibility: row.visibility === 1,
       cover: row.cover_type ? { coverType: row.cover_type, data: row.cover_data } : undefined,
-    });
-  }
-
-  return result;
+    };
+  });
 };
 
 export const createRow = async (
@@ -385,56 +398,73 @@ export const updateCell = async (
     console.warn('updateCell 参数缺失:', { gridId, rowId, fieldId });
     return;
   }
-  const db = await getDatabase();
-  const now = Date.now();
-  const dataType = getDataType(value);
-  const serializedValue = serializeValue(value);
 
-  // 确保 row 存在（乐观创建可能尚未持久化）
-  const existingRow = await db.getFirstAsync<any>(
-    'SELECT id FROM rows WHERE id = ? AND grid_id = ?',
-    [rowId, gridId]
-  );
-  if (!existingRow) {
-    // row 尚未持久化，先创建
-    const order = ((await db.getFirstAsync<any>(
-      'SELECT MAX(row_order) as max_order FROM rows WHERE grid_id = ?',
-      [gridId]
-    ))?.max_order || 0) + 1;
-    await db.runAsync(
-      'INSERT OR IGNORE INTO rows (id, grid_id, created_at, modified_at, row_order) VALUES (?, ?, ?, ?, ?)',
-      [rowId, gridId, now, now, order]
-    );
-  } else {
-    await db.runAsync('UPDATE rows SET modified_at = ? WHERE id = ? AND grid_id = ?', [now, rowId, gridId]);
-  }
-
-  // 确保 field 存在
-  const existingField = await db.getFirstAsync<any>(
-    'SELECT id FROM fields WHERE id = ? AND grid_id = ?',
-    [fieldId, gridId]
-  );
-  if (!existingField) {
-    console.warn('updateCell: field 尚未持久化，跳过', fieldId);
+  // 安全序列化 — 确保结果为非 null 字符串
+  const dataType = getDataType(value) || 'text';
+  let serializedValue: string;
+  try {
+    serializedValue = serializeValue(value) ?? '';
+  } catch (e) {
+    console.error('updateCell 序列化失败:', e, { value });
     return;
   }
 
-  const existingCell = await db.getFirstAsync<any>(
-    'SELECT id FROM cells WHERE row_id = ? AND field_id = ?',
-    [rowId, fieldId]
-  );
+  const db = await getDatabase();
+  const now = Date.now();
 
-  if (existingCell) {
-    await db.runAsync(
-      'UPDATE cells SET value = ?, data_type = ? WHERE row_id = ? AND field_id = ?',
-      [serializedValue, dataType, rowId, fieldId]
+  try {
+    // 确保 row 存在（乐观创建可能尚未持久化）
+    const existingRow = await db.getFirstAsync<any>(
+      'SELECT id FROM rows WHERE id = ? AND grid_id = ?',
+      [rowId, gridId]
     );
-  } else {
-    const cellId = `cell_${rowId}_${fieldId}`;
-    await db.runAsync(
-      'INSERT INTO cells (id, grid_id, row_id, field_id, value, data_type) VALUES (?, ?, ?, ?, ?, ?)',
-      [cellId, gridId, rowId, fieldId, serializedValue, dataType]
+    if (!existingRow) {
+      const order = ((await db.getFirstAsync<any>(
+        'SELECT MAX(row_order) as max_order FROM rows WHERE grid_id = ?',
+        [gridId]
+      ))?.max_order || 0) + 1;
+      await db.runAsync(
+        'INSERT OR IGNORE INTO rows (id, grid_id, created_at, modified_at, row_order) VALUES (?, ?, ?, ?, ?)',
+        [rowId, gridId, now, now, order]
+      );
+    } else {
+      await db.runAsync('UPDATE rows SET modified_at = ? WHERE id = ? AND grid_id = ?', [now, rowId, gridId]);
+    }
+
+    // 确保 field 存在
+    const existingField = await db.getFirstAsync<any>(
+      'SELECT id FROM fields WHERE id = ? AND grid_id = ?',
+      [fieldId, gridId]
     );
+    if (!existingField) {
+      console.warn('updateCell: field 尚未持久化，跳过', fieldId);
+      return;
+    }
+
+    const existingCell = await db.getFirstAsync<any>(
+      'SELECT id FROM cells WHERE row_id = ? AND field_id = ?',
+      [rowId, fieldId]
+    );
+
+    if (existingCell) {
+      await db.runAsync(
+        'UPDATE cells SET value = ?, data_type = ? WHERE row_id = ? AND field_id = ?',
+        [serializedValue, dataType, rowId, fieldId]
+      );
+    } else {
+      const cellId = `cell_${rowId}_${fieldId}`;
+      await db.runAsync(
+        'INSERT INTO cells (id, grid_id, row_id, field_id, value, data_type) VALUES (?, ?, ?, ?, ?, ?)',
+        [cellId, gridId, rowId, fieldId, serializedValue, dataType]
+      );
+    }
+  } catch (err) {
+    console.error('updateCell SQL 执行失败:', err, {
+      gridId, rowId, fieldId, dataType,
+      valueLength: serializedValue.length,
+      valuePreview: serializedValue.substring(0, 200),
+    });
+    throw err;
   }
 };
 
@@ -503,6 +533,61 @@ export const clearGridData = async (gridId: string): Promise<void> => {
   // CASCADE 会自动删除关联的 cells，但显式删除更安全
   await db.runAsync('DELETE FROM fields WHERE grid_id = ?', [gridId]);
   await db.runAsync('DELETE FROM rows WHERE grid_id = ?', [gridId]);
+};
+
+// 事务导入 — 清空旧数据 + 批量写入新数据，失败自动回滚
+export const importGridDataInTransaction = async (
+  gridId: string,
+  newFields: Field[],
+  newRows: Row[]
+): Promise<{ persistedFields: Field[]; persistedRows: Row[] }> => {
+  const db = await getDatabase();
+
+  const persistedFields: Field[] = [];
+  const persistedRows: Row[] = [];
+  const fieldIdMap = new Map<string, string>();
+
+  await db.withTransactionAsync(async () => {
+    // 1. 清空旧数据
+    await db.runAsync('DELETE FROM fields WHERE grid_id = ?', [gridId]);
+    await db.runAsync('DELETE FROM rows WHERE grid_id = ?', [gridId]);
+
+    // 2. 批量创建字段
+    for (const field of newFields) {
+      const created = await createField(
+        gridId,
+        field.name,
+        field.type,
+        field.isPrimary,
+        {
+          options: field.options,
+          numberFormat: field.numberFormat,
+          dateFormat: field.dateFormat,
+          timeFormat: field.timeFormat,
+          includeTime: field.includeTime,
+        }
+      );
+      fieldIdMap.set(field.id, created.id);
+      persistedFields.push({ ...field, id: created.id });
+    }
+
+    // 3. 批量创建行 + cells
+    for (const row of newRows) {
+      const remappedCells = new Map<string, Cell>();
+      for (const [oldFieldId, cell] of row.cells.entries()) {
+        const newFieldId = fieldIdMap.get(oldFieldId) || oldFieldId;
+        remappedCells.set(newFieldId, { fieldId: newFieldId, value: cell.value });
+      }
+      const created = await createRow(gridId, remappedCells);
+      persistedRows.push({
+        ...row,
+        id: created.id,
+        cells: remappedCells,
+      });
+    }
+  });
+
+  return { persistedFields, persistedRows };
 };
 
 // 获取 Grid 的行数（用于列表页显示）

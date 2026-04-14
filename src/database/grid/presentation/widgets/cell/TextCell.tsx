@@ -1,7 +1,10 @@
-// 文本单元格 - 对应 AppFlowy 的 mobile_grid_text_cell.dart
-// 支持行内直接编辑：点击后变为 TextInput，失焦自动保存
-import React, { useState, useRef, useEffect } from 'react';
-import { Text, View, TextInput } from 'react-native';
+// 文本单元格 — Grid 页面纯显示组件
+// 所有编辑由 CellEditor Modal 处理，彻底避免：
+// 1. autoFocus 在嵌套 ScrollView 中不可靠（双击问题）
+// 2. TextInput 获焦触发 Android auto-scroll-to-focus（表格跳动）
+// 3. 大量 TextInput 实例造成滚动拖影
+import React from 'react';
+import { Text, Pressable } from 'react-native';
 import { FieldType } from '@/types/database';
 import { CellData } from './types';
 
@@ -10,66 +13,20 @@ interface Props {
   isPrimary?: boolean;
   fieldType?: FieldType;
   onPress?: () => void;
+  onSelect?: () => void;
   onSave?: (value: string) => void;
   editable?: boolean;
 }
 
-export const TextCell: React.FC<Props> = ({ data, isPrimary = false, fieldType, onPress, onSave, editable = true }) => {
+export const TextCell = React.memo<Props>(({ data, isPrimary = false, fieldType, onPress, onSelect, onSave, editable = true }) => {
   const value = data.value as string || '';
-  const [isEditing, setIsEditing] = useState(false);
-  const [editValue, setEditValue] = useState(value);
-  const inputRef = useRef<TextInput>(null);
-
-  // 数据变化时同步
-  useEffect(() => {
-    if (!isEditing) setEditValue(value);
-  }, [value, isEditing]);
-
   const isUrlStyle = fieldType === FieldType.URL || fieldType === FieldType.Email;
 
-  const startEdit = () => {
-    if (!editable || !onSave) {
-      if (onPress) onPress();
-      return;
-    }
-    setEditValue(value);
-    setIsEditing(true);
-    setTimeout(() => inputRef.current?.focus(), 50);
-  };
-
-  const finishEdit = () => {
-    setIsEditing(false);
-    if (editValue !== value && onSave) {
-      onSave(editValue);
-    }
-  };
-
-  const keyboardType =
-    fieldType === FieldType.Email ? 'email-address' :
-    fieldType === FieldType.PhoneNumber ? 'phone-pad' :
-    'default';
-
-  if (isEditing) {
-    return (
-      <View className="px-3 py-[9px] justify-center h-[46px]">
-        <TextInput
-          ref={inputRef}
-          className={isPrimary ? "text-[15px] text-[#333] font-semibold" : "text-[15px] text-[#333]"}
-          value={editValue}
-          onChangeText={setEditValue}
-          onBlur={finishEdit}
-          onSubmitEditing={finishEdit}
-          autoFocus
-          numberOfLines={1}
-          keyboardType={keyboardType}
-          style={{ padding: 0, margin: 0 }}
-        />
-      </View>
-    );
-  }
-
   return (
-    <View className="px-3 py-[9px] justify-center h-[46px]" onStartShouldSetResponder={() => true} onResponderRelease={startEdit}>
+    <Pressable
+      onPress={onPress || onSelect}
+      style={{ paddingHorizontal: 12, paddingVertical: 9, justifyContent: 'center', height: 46 }}
+    >
       <Text
         className={isPrimary ? "text-[15px] text-[#333] font-semibold" : "text-[15px] text-[#333]"}
         numberOfLines={1}
@@ -77,6 +34,6 @@ export const TextCell: React.FC<Props> = ({ data, isPrimary = false, fieldType, 
       >
         {value || ''}
       </Text>
-    </View>
+    </Pressable>
   );
-};
+});

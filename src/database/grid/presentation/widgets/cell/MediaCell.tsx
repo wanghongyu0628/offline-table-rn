@@ -4,20 +4,14 @@ import React, { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CellData } from './types';
-
-interface MediaFile {
-  id: string;
-  url: string;
-  name: string;
-  type: 'image' | 'file';
-}
+import { MediaFile } from '@/types/database';
 
 interface Props {
   data: CellData;
   onPress?: () => void;
 }
 
-export const MediaCell: React.FC<Props> = ({ data }) => {
+export const MediaCell = React.memo<Props>(({ data }) => {
   const files: MediaFile[] = Array.isArray(data.value) ? data.value : [];
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -63,7 +57,7 @@ export const MediaCell: React.FC<Props> = ({ data }) => {
       </Modal>
     </>
   );
-};
+});
 
 const s = StyleSheet.create({
   previewOverlay: {

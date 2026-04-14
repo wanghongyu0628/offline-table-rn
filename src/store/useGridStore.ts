@@ -5,6 +5,12 @@ import { Field, Grid, Row, RowCover, Cell, FieldType, FieldVisibility } from '..
 import { Filter, FilterCondition, getConditionsForFieldType } from '../database/grid/presentation/widgets/filter/FilterTypes';
 import { Sort, SortCondition } from '../database/grid/presentation/widgets/sort/SortTypes';
 import * as db from '../services/databaseService';
+import { getMediaDir } from '../services/storageService';
+
+interface SelectedCell {
+  rowId: string;
+  fieldId: string;
+}
 
 interface GridStore {
   // Grid 列表 state
@@ -20,6 +26,10 @@ interface GridStore {
   rows: Row[];
   isLoading: boolean;
   selectedRowIds: string[];
+
+  // 单元格选中状态（独立于 rows，避免 cell 编辑触发页面重渲染）
+  selectedCell: SelectedCell | null;
+  setSelectedCell: (cell: SelectedCell | null) => void;
 
   // 排序 & 过滤 state
   sorts: Sort[];
@@ -86,6 +96,8 @@ export const useGridStore = create<GridStore>((set, get) => ({
   rows: [],
   isLoading: false,
   selectedRowIds: [],
+  selectedCell: null,
+  setSelectedCell: (cell) => set({ selectedCell: cell }),
   sorts: [],
   filters: [],
 
@@ -108,7 +120,17 @@ export const useGridStore = create<GridStore>((set, get) => ({
   },
 
   deleteGrid: async (gridId: string) => {
+    const grid = get().grids.find((g) => g.id === gridId);
     await db.deleteGrid(gridId);
+    // 清理关联的媒体文件目录
+    if (grid?.name) {
+      try {
+        const mediaDir = getMediaDir(grid.name);
+        if (mediaDir.exists) mediaDir.delete();
+      } catch (e) {
+        console.warn('清理媒体文件失败:', e);
+      }
+    }
     set((state) => ({
       grids: state.grids.filter((g) => g.id !== gridId),
       ...(state.currentGridId === gridId ? { currentGridId: null, fields: [], rows: [], viewName: '' } : {}),
@@ -173,11 +195,21 @@ export const useGridStore = create<GridStore>((set, get) => ({
   },
 
   permanentDeleteGrid: async (gridId: string) => {
+    const grid = get().trashedGrids.find((g) => g.id === gridId);
     try {
       await db.permanentlyDeleteGrid(gridId);
     } catch (err) {
       console.error('永久删除失败:', err);
       return;
+    }
+    // 清理关联的媒体文件目录
+    if (grid?.name) {
+      try {
+        const mediaDir = getMediaDir(grid.name);
+        if (mediaDir.exists) mediaDir.delete();
+      } catch (e) {
+        console.warn('清理媒体文件失败:', e);
+      }
     }
     set((state) => ({
       trashedGrids: state.trashedGrids.filter((g) => g.id !== gridId),
@@ -185,11 +217,23 @@ export const useGridStore = create<GridStore>((set, get) => ({
   },
 
   emptyTrash: async () => {
+    const gridsToDelete = get().trashedGrids;
     try {
       await db.emptyTrash();
     } catch (err) {
       console.error('清空回收站失败:', err);
       return;
+    }
+    // 批量清理所有回收站 Grid 的媒体目录
+    for (const grid of gridsToDelete) {
+      if (grid.name) {
+        try {
+          const mediaDir = getMediaDir(grid.name);
+          if (mediaDir.exists) mediaDir.delete();
+        } catch (e) {
+          console.warn(`清理 ${grid.name} 媒体文件失败:`, e);
+        }
+      }
     }
     set({ trashedGrids: [] });
   },
@@ -494,53 +538,18 @@ export const useGridStore = create<GridStore>((set, get) => ({
     const { currentGridId } = get();
     if (!currentGridId) return;
 
+    set({ isLoading: true });
     try {
-      // 清空旧数据
-      await db.clearGridData(currentGridId);
-
-      // 创建字段，建立 old ID → new ID 映射
-      const fieldIdMap = new Map<string, string>();
-      const persistedFields: Field[] = [];
-
-      for (const field of newFields) {
-        const created = await db.createField(
-          currentGridId,
-          field.name,
-          field.type,
-          field.isPrimary,
-          {
-            options: field.options,
-            numberFormat: field.numberFormat,
-            dateFormat: field.dateFormat,
-            timeFormat: field.timeFormat,
-            includeTime: field.includeTime,
-          }
-        );
-        fieldIdMap.set(field.id, created.id);
-        persistedFields.push({ ...field, id: created.id });
-      }
-
-      // 创建行，cells 的 fieldId 替换为新 ID
-      const persistedRows: Row[] = [];
-
-      for (const row of newRows) {
-        const remappedCells = new Map<string, { fieldId: string; value: any }>();
-        for (const [oldFieldId, cell] of row.cells.entries()) {
-          const newFieldId = fieldIdMap.get(oldFieldId) || oldFieldId;
-          remappedCells.set(newFieldId, { fieldId: newFieldId, value: cell.value });
-        }
-        const created = await db.createRow(currentGridId, remappedCells);
-        persistedRows.push({
-          ...row,
-          id: created.id,
-          cells: remappedCells,
-        });
-      }
-
-      // 更新内存 state
-      set({ fields: persistedFields, rows: persistedRows });
+      // 事务导入：清空旧数据 + 批量写入，失败自动回滚
+      const { persistedFields, persistedRows } = await db.importGridDataInTransaction(
+        currentGridId,
+        newFields,
+        newRows
+      );
+      set({ fields: persistedFields, rows: persistedRows, isLoading: false });
     } catch (error) {
       console.error('导入数据失败:', error);
+      set({ isLoading: false });
       throw error;
     }
   },

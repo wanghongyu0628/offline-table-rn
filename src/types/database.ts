@@ -70,7 +70,15 @@ export function toggleFieldVisibility(
 
 export interface Cell {
   fieldId: string;
-  value: any;
+  value: any; // Media 字段时为 MediaFile[]
+}
+
+// 媒体文件 - Media 类型字段的 cell value 单元
+export interface MediaFile {
+  id: string;
+  url: string;
+  name: string;
+  type: "image" | "file";
 }
 
 // 封面类型 - 对应 AppFlowy RowCoverPB

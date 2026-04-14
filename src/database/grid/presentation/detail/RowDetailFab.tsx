@@ -22,7 +22,7 @@ export const RowDetailFab: React.FC<Props> = ({
   const canNext = currentIndex < totalCount - 1;
 
   return (
-    <View className="absolute bottom-6 left-0 right-0 items-center pointer-events-box-none">
+    <View className="absolute bottom-6 right-4 pointer-events-box-none">
       <View
         className="flex-row items-center bg-white rounded-full px-2 shadow-lg border border-[#e5e5e5]"
         style={{ elevation: 8 }}

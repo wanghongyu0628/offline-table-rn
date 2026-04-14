@@ -33,10 +33,11 @@ const DraggableFieldButton: React.FC<{
   field: Field;
   index: number;
   totalCount: number;
+  minTargetIndex: number;
   horizontalGesture: any;
   onPress: (field: Field) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
-}> = ({ field, index, totalCount, horizontalGesture, onPress, onReorder }) => {
+}> = ({ field, index, totalCount, minTargetIndex, horizontalGesture, onPress, onReorder }) => {
   const iconColor = getFieldColor(field.type);
   const iconName = getFieldIcon(field.type);
 
@@ -57,7 +58,7 @@ const DraggableFieldButton: React.FC<{
     })
     .onEnd(() => {
       const offset = Math.round(translateX.value / FIELD_WIDTH);
-      const targetIndex = Math.max(0, Math.min(totalCount - 1, currentIndex.value + offset));
+      const targetIndex = Math.max(minTargetIndex, Math.min(totalCount - 1, currentIndex.value + offset));
 
       if (targetIndex !== currentIndex.value) {
         runOnJS(onReorder)(currentIndex.value, targetIndex);
@@ -73,6 +74,27 @@ const DraggableFieldButton: React.FC<{
 
   const animatedStyle = useAnimatedStyle(() => {
     const active = isActive.value;
+    const tx = translateX.value;
+    // 非拖拽状态：返回静态样式，避免不必要的 reanimated 计算
+    if (!active && tx === 0) {
+      return {
+        width: FIELD_WIDTH,
+        backgroundColor: 'transparent',
+        borderTopWidth: 1,
+        borderTopColor: '#e0e0e0',
+        borderRightWidth: 1,
+        borderRightColor: '#e0e0e0',
+        borderBottomWidth: 1,
+        borderBottomColor: '#e0e0e0',
+        borderLeftWidth: index === 0 ? 1 : 0,
+        borderLeftColor: '#e0e0e0',
+        borderTopLeftRadius: index === 0 ? 24 : 0,
+        transform: [{ translateX: 0 }],
+        zIndex: 1,
+        elevation: 0,
+        opacity: 1,
+      };
+    }
     return {
       width: FIELD_WIDTH,
       backgroundColor: active ? '#E3F2FD' : 'transparent',
@@ -85,7 +107,7 @@ const DraggableFieldButton: React.FC<{
       borderLeftWidth: index === 0 ? 1 : 0,
       borderLeftColor: active ? '#007AFF' : '#e0e0e0',
       borderTopLeftRadius: index === 0 ? 24 : 0,
-      transform: [{ translateX: translateX.value }],
+      transform: [{ translateX: tx }],
       zIndex: active ? 100 : 1,
       elevation: active ? 8 : 0,
       opacity: withTiming(active ? 0.9 : 1, { duration: 100 }),
@@ -235,15 +257,45 @@ export const DraggableGridHeader: React.FC<Props> = ({ visibleFields }) => {
         <View style={{ width: GridSize.horizontalHeaderPadding }} />
 
         {visibleFields.map((field, index) => (
-          <DraggableFieldButton
-            key={field.id}
-            field={field}
-            index={index}
-            totalCount={visibleFields.length}
-            horizontalGesture={horizontalScrollGesture}
-            onPress={handleFieldPress}
-            onReorder={reorderField}
-          />
+          field.isPrimary ? (
+            // 主字段不可拖拽，渲染静态按钮
+            <TouchableOpacity
+              key={field.id}
+              style={{
+                width: FIELD_WIDTH,
+                borderTopWidth: 1,
+                borderTopColor: '#e0e0e0',
+                borderRightWidth: 1,
+                borderRightColor: '#e0e0e0',
+                borderBottomWidth: 1,
+                borderBottomColor: '#e0e0e0',
+                borderLeftWidth: 1,
+                borderLeftColor: '#e0e0e0',
+                borderTopLeftRadius: 24,
+                backgroundColor: 'transparent',
+              }}
+              onPress={() => handleFieldPress(field)}
+              activeOpacity={0.7}
+            >
+              <View style={fieldStyles.row}>
+                <Ionicons name={getFieldIcon(field.type) as any} size={16} color={getFieldColor(field.type)} />
+                <View style={fieldStyles.content}>
+                  <Text style={fieldStyles.name} numberOfLines={1}>{field.name}</Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+          ) : (
+            <DraggableFieldButton
+              key={field.id}
+              field={field}
+              index={index}
+              totalCount={visibleFields.length}
+              minTargetIndex={1}
+              horizontalGesture={horizontalScrollGesture}
+              onPress={handleFieldPress}
+              onReorder={reorderField}
+            />
+          )
         ))}
 
         {/* 新建属性按钮 */}

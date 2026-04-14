@@ -18,12 +18,18 @@ import {
   isExcelFile,
 } from '@/services/excelService';
 import { Field, Row } from '@/types/database';
+import { useGridStore } from '@/store/useGridStore';
+
+interface ProgressInfo {
+  percent: number;
+  message: string;
+}
 
 interface Props {
   visible: boolean;
   onClose: () => void;
   fields: Field[];
-  rows: Row[];
+  rows?: Row[];
   onImportSuccess?: (fields: Field[], rows: Row[]) => void;
 }
 
@@ -31,11 +37,16 @@ export const ExcelImporter: React.FC<Props> = ({
   visible,
   onClose,
   fields,
-  rows,
+  rows: rowsProp,
   onImportSuccess,
 }) => {
+  // 优先用 prop，否则从 store 获取（避免父组件为传 rows 而订阅整个 rows 数组）
+  const storeRows = useGridStore((s) => s.rows);
+  const rows = rowsProp ?? storeRows;
+  const viewName = useGridStore((s) => s.viewName);
   const [isProcessing, setIsProcessing] = useState(false);
   const [action, setAction] = useState<'import' | 'export' | null>(null);
+  const [progress, setProgress] = useState<ProgressInfo | null>(null);
 
   // 导入
   const handleImport = async () => {
@@ -57,6 +68,7 @@ export const ExcelImporter: React.FC<Props> = ({
     try {
       setIsProcessing(true);
       setAction('import');
+      setProgress({ percent: 0, message: '准备导入...' });
 
       const result = await DocumentPicker.getDocumentAsync({
         type: [
@@ -69,6 +81,7 @@ export const ExcelImporter: React.FC<Props> = ({
       if (result.canceled) {
         setIsProcessing(false);
         setAction(null);
+        setProgress(null);
         return;
       }
 
@@ -78,11 +91,15 @@ export const ExcelImporter: React.FC<Props> = ({
         Alert.alert('错误', '请选择 Excel 文件（.xlsx 或 .xls）');
         setIsProcessing(false);
         setAction(null);
+        setProgress(null);
         return;
       }
 
+      const dbName = viewName || 'default';
       const { fields: importedFields, rows: importedRows } =
-        await importFromExcel(file.uri);
+        await importFromExcel(file.uri, dbName, (percent, message) => {
+          setProgress({ percent, message });
+        });
 
       Alert.alert(
         '导入成功',
@@ -90,8 +107,9 @@ export const ExcelImporter: React.FC<Props> = ({
         [
           {
             text: '确定',
-            onPress: () => {
-              onImportSuccess?.(importedFields, importedRows);
+            onPress: async () => {
+              setProgress({ percent: 95, message: '正在保存到数据库...' });
+              await onImportSuccess?.(importedFields, importedRows);
               onClose();
             },
           },
@@ -103,6 +121,7 @@ export const ExcelImporter: React.FC<Props> = ({
     } finally {
       setIsProcessing(false);
       setAction(null);
+      setProgress(null);
     }
   };
 
@@ -111,16 +130,20 @@ export const ExcelImporter: React.FC<Props> = ({
     try {
       setIsProcessing(true);
       setAction('export');
+      setProgress({ percent: 0, message: '准备导出...' });
 
       if (rows.length === 0) {
         Alert.alert('提示', '没有数据可导出');
         setIsProcessing(false);
         setAction(null);
+        setProgress(null);
         return;
       }
 
       const fileName = `export_${Date.now()}.xlsx`;
-      const fileUri = await exportToExcel(fields, rows, fileName);
+      const fileUri = await exportToExcel(fields, rows, fileName, (percent, message) => {
+        setProgress({ percent, message });
+      });
 
       // 尝试打开系统分享面板
       const isAvailable = await Sharing.isAvailableAsync();
@@ -140,6 +163,7 @@ export const ExcelImporter: React.FC<Props> = ({
     } finally {
       setIsProcessing(false);
       setAction(null);
+      setProgress(null);
     }
   };
 
@@ -203,13 +227,26 @@ export const ExcelImporter: React.FC<Props> = ({
             导入将覆盖当前所有数据
           </Text>
 
-          {/* 加载层 */}
+          {/* 加载层 + 进度条 */}
           {isProcessing && (
-            <View className="absolute inset-0 bg-white/90 rounded-3xl items-center justify-center">
+            <View className="absolute inset-0 bg-white/90 rounded-3xl items-center justify-center px-8">
               <ActivityIndicator size="large" color="#007AFF" />
               <Text className="mt-3 text-[14px] text-[#666]">
-                {action === 'import' ? '正在导入...' : '正在导出...'}
+                {progress?.message || (action === 'import' ? '正在导入...' : '正在导出...')}
               </Text>
+              {progress && (
+                <View className="w-full mt-3">
+                  <View className="w-full h-2 bg-[#E0E0E0] rounded-full overflow-hidden">
+                    <View
+                      className="h-full bg-[#007AFF] rounded-full"
+                      style={{ width: `${Math.max(5, progress.percent)}%` }}
+                    />
+                  </View>
+                  <Text className="text-[12px] text-[#999] text-center mt-1.5">
+                    {progress.percent}%
+                  </Text>
+                </View>
+              )}
             </View>
           )}
         </View>

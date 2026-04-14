@@ -10,7 +10,7 @@ interface Props {
   onPress?: () => void;
 }
 
-export const SelectOptionCell: React.FC<Props> = ({ data, isMulti = false, onPress }) => {
+export const SelectOptionCell = React.memo<Props>(({ data, isMulti = false, onPress }) => {
   // 安全地获取选项数组
   const options = Array.isArray(data.value)
     ? (data.value as SelectOption[])
@@ -46,4 +46,4 @@ export const SelectOptionCell: React.FC<Props> = ({ data, isMulti = false, onPre
       ))}
     </ScrollView>
   );
-};
+});

@@ -1,5 +1,6 @@
 // Grid 工具栏 - 对应 AppFlowy 的 MobileDatabaseControls
-// 按钮：排序、过滤、属性（字段管理）、更多
+// 按钮：排序、过滤、属性（字段管理）、Excel 导入
+// "更多"按钮已移到 AppBar 行（与标题同高）
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +9,6 @@ interface Props {
   onFilterPress?: () => void;
   onSortPress?: () => void;
   onPropertiesPress?: () => void;
-  onMorePress?: () => void;
   onExcelPress?: () => void;
   filterCount?: number;
   sortCount?: number;
@@ -18,7 +18,6 @@ export const GridToolbar: React.FC<Props> = ({
   onFilterPress,
   onSortPress,
   onPropertiesPress,
-  onMorePress,
   onExcelPress,
   filterCount = 0,
   sortCount = 0,
@@ -52,12 +51,6 @@ export const GridToolbar: React.FC<Props> = ({
           onPress={onExcelPress}
         />
       )}
-
-      {/* 更多按钮 - 对应 AppFlowy m_app_bar_more_s */}
-      <ToolbarButton
-        icon="ellipsis-horizontal"
-        onPress={onMorePress}
-      />
     </View>
   );
 };

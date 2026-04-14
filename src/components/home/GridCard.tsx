@@ -1,10 +1,11 @@
 // 可滑动 Grid 卡片 — 参考 AppFlowy 首页卡片
 // 左滑显示收藏/删除操作
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { Grid } from '@/types/database';
+import { getGridStorageInfo, formatFileSize, StorageInfo } from '@/services/storageService';
 
 interface Props {
   grid: Grid;
@@ -30,6 +31,12 @@ const formatRelativeTime = (timestamp: number): string => {
 };
 
 export const GridCard: React.FC<Props> = ({ grid, onPress, onToggleFavorite, onDelete }) => {
+  const [storage, setStorage] = useState<StorageInfo | null>(null);
+
+  useEffect(() => {
+    getGridStorageInfo(grid.id).then(setStorage).catch(() => {});
+  }, [grid.id]);
+
   const renderRightActions = () => (
     <View style={s.actions}>
       <TouchableOpacity style={[s.actionBtn, { backgroundColor: '#FF6B6B' }]} onPress={onDelete}>
@@ -54,7 +61,17 @@ export const GridCard: React.FC<Props> = ({ grid, onPress, onToggleFavorite, onD
         {/* 信息 */}
         <View style={s.info}>
           <Text style={s.name} numberOfLines={1}>{grid.name}</Text>
-          <Text style={s.time}>{formatRelativeTime(grid.modifiedAt)}</Text>
+          <View style={s.meta}>
+            <Text style={s.time}>{formatRelativeTime(grid.modifiedAt)}</Text>
+            {storage && (
+              <Text style={s.storage}>
+                {'  ·  '}
+                {storage.dbSize > 0 ? `数据 ${formatFileSize(storage.dbSize)} · ` : ''}
+                媒体 {formatFileSize(storage.mediaSize)}
+                {storage.mediaCount > 0 ? ` (${storage.mediaCount}个)` : ''}
+              </Text>
+            )}
+          </View>
         </View>
         {/* 箭头 */}
         <Ionicons name="chevron-forward" size={20} color="#C0C0C0" />
@@ -90,10 +107,18 @@ const s = StyleSheet.create({
     fontWeight: '500',
     color: '#333',
   },
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
   time: {
     fontSize: 13,
     color: '#999',
-    marginTop: 2,
+  },
+  storage: {
+    fontSize: 13,
+    color: '#999',
   },
   actions: {
     flexDirection: 'row',

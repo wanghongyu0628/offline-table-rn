@@ -1,6 +1,6 @@
 // 首页 — AppFlowy 风格底部导航 + Tab 切换
 import React, { useEffect, useState } from 'react';
-import { FlatList, Text, TextInput, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { FlatList, Text, TextInput, TouchableOpacity, View, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -10,6 +10,7 @@ import { HomeTabBar } from '@/components/home/HomeTabBar';
 import { GridCard } from '@/components/home/GridCard';
 import { CustomTabBar } from '@/components/home/CustomTabBar';
 import { CreateGridModal } from '@/components/home/CreateGridModal';
+import { getTotalStorageInfo, getAllGridsStorageInfo, formatFileSize, StorageInfo, getMediaDir } from '@/services/storageService';
 
 type TabKey = 'home' | 'search' | 'favorites';
 type HomeSubTab = 'recent' | 'all';
@@ -19,6 +20,8 @@ export default function HomeScreen() {
   const [homeSubTab, setHomeSubTab] = useState<HomeSubTab>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
+  const [gridStorageMap, setGridStorageMap] = useState<Map<string, StorageInfo>>(new Map());
 
   const grids = useGridStore((s) => s.grids);
   const loadGrids = useGridStore((s) => s.loadGrids);
@@ -31,6 +34,8 @@ export default function HomeScreen() {
 
   useEffect(() => {
     loadGrids();
+    // 异步计算存储统计（不阻塞 UI）
+    getTotalStorageInfo().then(setStorageInfo).catch(() => {});
   }, []);
 
   const handleCreate = async (name: string) => {
@@ -134,6 +139,31 @@ export default function HomeScreen() {
         ListEmptyComponent={renderEmpty}
         contentContainerStyle={displayGrids.length === 0 ? { flex: 1 } : { paddingBottom: 20 }}
       />
+      {/* 存储统计 — 点击查看详情 */}
+      {storageInfo && (
+        <TouchableOpacity
+          style={{ paddingHorizontal: 16, paddingVertical: 6, flexDirection: 'row', justifyContent: 'center', borderTopWidth: 0.5, borderTopColor: '#E5E5E5', backgroundColor: '#FAFAFA' }}
+          onPress={() => {
+            // 构建每个 Grid 的媒体目录信息
+            const lines = grids.map((g) => {
+              const dir = getMediaDir(g.name);
+              return `${g.name}: ${dir.exists ? '有数据' : '空'}`;
+            });
+            const mediaBase = getMediaDir('').uri.replace(/\/$/, '');
+            Alert.alert(
+              '存储详情',
+              `数据: ${formatFileSize(storageInfo.dbSize)}\n媒体: ${formatFileSize(storageInfo.mediaSize)}${storageInfo.mediaCount > 0 ? ` (${storageInfo.mediaCount}个文件)` : ''}\n\n保存路径:\n${mediaBase}\n\n各数据库:\n${lines.join('\n')}`,
+            );
+          }}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="folder-outline" size={13} color="#999" style={{ marginRight: 4 }} />
+          <Text style={{ fontSize: 12, color: '#999' }}>
+            数据 {formatFileSize(storageInfo.dbSize)} · 媒体 {formatFileSize(storageInfo.mediaSize)}{storageInfo.mediaCount > 0 ? ` (${storageInfo.mediaCount}个文件)` : ''}
+          </Text>
+        </TouchableOpacity>
+      )}
+
       <CustomTabBar
         activeTab={activeTab}
         onTabPress={handleTabPress}

@@ -1,7 +1,7 @@
 // 属性行组件 - 对应 AppFlowy 的 _PropertyCell
-// 展示：圆角边框容器 + 字段图标名 + 值
-// 编辑：Select 用底部弹窗，Date 用日历网格，Media 用文件选择器，URL 可跳转
-import React, { useState } from 'react';
+// 文本类型：TextInput 始终挂载 + pointerEvents 控制交互
+// 其他类型：Select/Date/Media 用 Modal，Checkbox 直接切换
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -12,35 +12,60 @@ import {
   Image,
   Linking,
   Alert,
+  Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import { Field, FieldType, SelectOption } from '@/types/database';
+import { File as FsFile } from 'expo-file-system';
+import { Field, FieldType, MediaFile, SelectOption } from '@/types/database';
 import { getFieldIcon, getFieldColor } from '../widgets/cell/fieldIcon';
+import { useGridStore } from '@/store/useGridStore';
+import { ensureMediaDir } from '@/services/storageService';
 
 interface Props {
+  rowId: string;
   field: Field;
   value: any;
-  onUpdate: (value: any) => void;
+  /** Zustand store 的 updateCell 函数，签名 (rowId, fieldId, value) => void */
+  onUpdate: (rowId: string, fieldId: string, value: any) => void;
 }
 
+// --- 模块级 CellContainer，避免每次渲染创建新组件类型导致子树卸载+重挂载 ---
+const CellContainer = ({ children, onPress, showChevron = false }: {
+  children: React.ReactNode;
+  onPress: () => void;
+  showChevron?: boolean;
+}) => (
+  <TouchableOpacity
+    className="min-h-[48px] flex-row items-center rounded-[14px] border border-[#E5E5E5] px-3 py-2.5 bg-white"
+    onPress={onPress}
+    activeOpacity={0.7}
+  >
+    <View className="flex-1">{children}</View>
+    {showChevron && (
+      <Ionicons name="chevron-down" size={16} color="#BDBDBD" />
+    )}
+  </TouchableOpacity>
+);
+
 // --- 主组件 ---
-export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
+export const PropertyRow = React.memo(({ rowId, field, value, onUpdate }: Props) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editingValue, setEditingValue] = useState('');
   const [showSelectEditor, setShowSelectEditor] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showMediaEditor, setShowMediaEditor] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const textInputRef = useRef<TextInput>(null);
 
   const iconColor = getFieldColor(field.type);
 
-  const handleValuePress = () => {
+  const handleValuePress = useCallback(() => {
     if (field.type === FieldType.Checkbox) {
       const checked = value === true || value === 'true';
-      onUpdate(!checked);
+      onUpdate(rowId, field.id, !checked);
     } else if (
       field.type === FieldType.SingleSelect ||
       field.type === FieldType.MultiSelect
@@ -51,7 +76,6 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
     } else if (field.type === FieldType.Media) {
       setShowMediaEditor(true);
     } else if (field.type === FieldType.URL && value) {
-      // URL 类型：有值时尝试跳转，无值时编辑
       const url = String(value);
       if (url.startsWith('http')) {
         Linking.openURL(url).catch(() => {});
@@ -59,33 +83,17 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
         setEditingValue(url);
         setIsEditing(true);
       }
-    } else {
-      setEditingValue(typeof value === 'string' ? value : String(value ?? ''));
-      setIsEditing(true);
     }
-  };
-
-  // 圆角边框容器
-  const CellContainer = ({ children, showChevron = false }: { children: React.ReactNode; showChevron?: boolean }) => (
-    <TouchableOpacity
-      className="min-h-[48px] flex-row items-center rounded-[14px] border border-[#E5E5E5] px-3 py-2.5 bg-white"
-      onPress={handleValuePress}
-      activeOpacity={0.7}
-    >
-      <View className="flex-1">{children}</View>
-      {showChevron && (
-        <Ionicons name="chevron-down" size={16} color="#BDBDBD" />
-      )}
-    </TouchableOpacity>
-  );
+    // 文本类型由 TextInput onFocus 驱动，不走 handleValuePress
+  }, [rowId, field.type, field.id, value, onUpdate]);
 
   const renderValue = () => {
     // Checkbox
     if (field.type === FieldType.Checkbox) {
       const checked = value === true || value === 'true';
       return (
-        <CellContainer>
-          <TouchableOpacity onPress={() => onUpdate(!checked)}>
+        <CellContainer onPress={handleValuePress}>
+          <TouchableOpacity onPress={() => onUpdate(rowId, field.id, !checked)}>
             <Ionicons
               name={checked ? 'checkbox' : 'square-outline'}
               size={22}
@@ -100,7 +108,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
     if (field.type === FieldType.SingleSelect || field.type === FieldType.MultiSelect) {
       const options = Array.isArray(value) ? value : [];
       return (
-        <CellContainer showChevron>
+        <CellContainer onPress={handleValuePress} showChevron>
           {options.length === 0 ? (
             <Text className="text-[15px] text-[#BDBDBD]">选择选项</Text>
           ) : (
@@ -120,7 +128,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
     // DateTime
     if (field.type === FieldType.DateTime) {
       return (
-        <CellContainer>
+        <CellContainer onPress={handleValuePress}>
           {value ? (
             <Text className="text-[15px] text-[#333]">{formatDate(value)}</Text>
           ) : (
@@ -135,7 +143,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
       const files: any[] = Array.isArray(value) ? value : [];
       return (
         <>
-          <CellContainer showChevron={files.length === 0}>
+          <CellContainer onPress={handleValuePress} showChevron={files.length === 0}>
             {files.length === 0 ? (
               <Text className="text-[15px] text-[#BDBDBD]">添加媒体</Text>
             ) : (
@@ -172,7 +180,7 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
     // URL - 对应 AppFlowy URLCell
     if (field.type === FieldType.URL) {
       return (
-        <CellContainer>
+        <CellContainer onPress={handleValuePress}>
           {value ? (
             <Text className="text-[15px] text-[#007AFF]" numberOfLines={1}>{String(value)}</Text>
           ) : (
@@ -182,37 +190,42 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
       );
     }
 
-    // 通用文本编辑
-    if (isEditing) {
-      return (
-        <CellContainer>
-          <TextInput
-            className="text-[15px] text-[#333] p-0"
-            value={editingValue}
-            onChangeText={setEditingValue}
-            onBlur={() => { onUpdate(editingValue); setIsEditing(false); }}
-            autoFocus
-            returnKeyType="done"
-            style={{ padding: 0 }}
-          />
-        </CellContainer>
-      );
-    }
-
+    // 通用文本 — 对应 AppFlowy: 始终渲染 TextField，onFocus/onBlur 驱动编辑态
+    // 无条件渲染切换，无 pointerEvents hack，无 useEffect focus
+    const displayText = value ? String(value) : '';
     return (
-      <CellContainer>
-        {value ? (
-          <Text className="text-[15px] text-[#333]">{String(value)}</Text>
-        ) : (
-          <Text className="text-[15px] text-[#BDBDBD]">空</Text>
-        )}
-      </CellContainer>
+      <View
+        className={`min-h-[48px] flex-row items-center rounded-[14px] border px-3 py-2.5 bg-white ${isEditing ? 'border-[#007AFF]' : 'border-[#E5E5E5]'}`}
+      >
+        <TextInput
+          ref={textInputRef}
+          className="flex-1 text-[15px] text-[#333] p-0"
+          value={isEditing ? editingValue : (displayText || '')}
+          onChangeText={setEditingValue}
+          onFocus={() => {
+            if (!isEditing) {
+              setEditingValue(displayText);
+              setIsEditing(true);
+            }
+          }}
+          onBlur={() => {
+            if (isEditing) {
+              onUpdate(rowId, field.id, editingValue);
+              setIsEditing(false);
+            }
+          }}
+          returnKeyType="done"
+          style={{ padding: 0 }}
+          placeholder="空"
+          placeholderTextColor="#BDBDBD"
+        />
+      </View>
     );
   };
 
   return (
     <>
-      <View className="px-4 mb-[10px]">
+      <View className="px-4 mb-[22px]">
         <View className="flex-row items-center mb-1.5">
           <Ionicons name={getFieldIcon(field.type) as any} size={16} color={iconColor} />
           <Text className="ml-1.5 text-[14px] text-[#666] leading-[16px]" numberOfLines={1}>
@@ -224,21 +237,21 @@ export const PropertyRow: React.FC<Props> = ({ field, value, onUpdate }) => {
 
       {/* Select 编辑器 */}
       <Modal visible={showSelectEditor} transparent animationType="slide" onRequestClose={() => setShowSelectEditor(false)}>
-        <SelectEditor field={field} value={value} onSave={onUpdate} onClose={() => setShowSelectEditor(false)} />
+        <SelectEditor field={field} value={value} onSave={(v: any) => onUpdate(rowId, field.id, v)} onClose={() => setShowSelectEditor(false)} />
       </Modal>
 
       {/* Date 编辑器 */}
       <Modal visible={showDatePicker} transparent animationType="slide" onRequestClose={() => setShowDatePicker(false)}>
-        <CalendarDatePicker value={value} onSave={onUpdate} onClose={() => setShowDatePicker(false)} />
+        <CalendarDatePicker value={value} onSave={(v: string) => onUpdate(rowId, field.id, v)} onClose={() => setShowDatePicker(false)} />
       </Modal>
 
       {/* Media 编辑器 */}
       <Modal visible={showMediaEditor} transparent animationType="slide" onRequestClose={() => setShowMediaEditor(false)}>
-        <MediaEditor value={value} onSave={onUpdate} onClose={() => setShowMediaEditor(false)} />
+        <MediaEditor value={value} onSave={(v: any) => onUpdate(rowId, field.id, v)} onClose={() => setShowMediaEditor(false)} />
       </Modal>
     </>
   );
-};
+});
 
 // --- 格式化日期 ---
 function formatDate(dateStr: string): string {
@@ -458,12 +471,6 @@ export const OptionMoreEditor: React.FC<{
 // Media 编辑器 - 对应 AppFlowy MobileFileUploadMenu + MobileMediaCellEditor
 // 支持：拍照 + 相册 + 文件系统 + 网络URL + 文件列表管理
 // ============================================================
-interface MediaFile {
-  id: string;
-  url: string;
-  name: string;
-  type: 'image' | 'file';
-}
 
 export const MediaEditor: React.FC<{
   value: any;
@@ -478,7 +485,7 @@ export const MediaEditor: React.FC<{
   const isImageUrl = (url: string) =>
     /\.(jpg|jpeg|png|gif|webp|bmp|svg)(\?.*)?$/i.test(url);
 
-  // 添加文件到列表（本地图片自动压缩）
+  // 添加文件到列表（本地图片自动压缩 + 持久化到统一媒体目录）
   const addFile = async (url: string, name: string) => {
     let finalUrl = url;
     const isImage = isImageUrl(url) || /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(name);
@@ -491,9 +498,35 @@ export const MediaEditor: React.FC<{
           [{ resize: { width: 1200 } }],
           { compress: 0.7, format: SaveFormat.JPEG },
         );
-        finalUrl = result.uri;
+        // 确保 manipulateAsync 返回有效 URI
+        if (result?.uri) {
+          finalUrl = result.uri;
+        }
       } catch (e) {
         console.warn('图片压缩失败，使用原图:', e);
+      }
+    }
+    // 最终安全检查：确保 URL 非空
+    if (!finalUrl) {
+      console.warn('addFile: URL 为空，跳过');
+      return;
+    }
+    // 本地文件 → 持久化到统一媒体目录（避免 temp URI 被系统清理）
+    if (isLocal) {
+      try {
+        const dbName = useGridStore.getState().viewName || 'default';
+        const mediaDir = ensureMediaDir(dbName);
+        const ext = name.split('.').pop() || (isImage ? 'jpg' : 'bin');
+        const safeName = `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const destFile = new FsFile(mediaDir, safeName);
+        destFile.create({ overwrite: true });
+        const srcFile = new FsFile(finalUrl);
+        const data = await srcFile.base64();
+        destFile.write(data, { encoding: 'base64' });
+        finalUrl = destFile.uri;
+      } catch (e) {
+        console.warn('持久化媒体文件失败，使用临时 URI:', e);
+        // 降级：继续使用 temp URI
       }
     }
     const newFile: MediaFile = {

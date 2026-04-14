@@ -9,10 +9,9 @@ interface Props {
   onPress?: () => void;
 }
 
-export const DateCell: React.FC<Props> = ({ data, onPress }) => {
+export const DateCell = React.memo<Props>(({ data, onPress }) => {
   const value = data.value as string || '';
 
-  // 格式化日期显示
   const formatDate = (dateStr: string): string => {
     if (!dateStr) return '';
     try {
@@ -34,4 +33,4 @@ export const DateCell: React.FC<Props> = ({ data, onPress }) => {
       </Text>
     </View>
   );
-};
+});

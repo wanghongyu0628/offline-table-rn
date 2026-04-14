@@ -1,9 +1,7 @@
 // 移动端Grid行组件 - 参考 AppFlowy 的 mobile_row.dart
-// 支持进入动画（FadeIn）
-// 关键: 每个单元格独立处理点击，整行不包裹 TouchableOpacity（避免吞掉单元格事件）
-import React, { useEffect, useState } from "react";
-import { TouchableOpacity, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+// 性能优化: React.memo + Zustand 精确 selector + ref 稳定回调
+import React, { useCallback, useRef } from "react";
+import { View } from "react-native";
 import { useGridStore } from "@/store/useGridStore";
 import { Field, FieldType } from "@/types/database";
 import { GridSize } from "@/database/grid/layout/sizes";
@@ -12,80 +10,116 @@ import { CellContainer, CellData } from "../cell";
 interface Props {
   rowId: string;
   fields: Field[];
-  onPress: () => void;
+  /** 稳定回调：点击行（primary 字段或整行） */
+  onRowPress: (rowId: string) => void;
+  /** 稳定回调：点击非 primary 单元格 */
   onCellPress?: (rowId: string, fieldId: string, fieldType: FieldType) => void;
-  onInlineSave?: (rowId: string, fieldId: string, value: any) => void;
-  /** 拖拽模式下跳过左侧 padding（由拖拽手柄占位） */
+  /** 拖拽模式下跳过左侧 padding */
   skipLeftPadding?: boolean;
 }
 
-export const MobileGridRow: React.FC<Props> = ({ rowId, fields, onPress, onCellPress, onInlineSave, skipLeftPadding = false }) => {
-  const { rows } = useGridStore();
-  const [row, setRow] = useState(rows.find((r) => r.id === rowId));
+const MobileGridRow: React.FC<Props> = ({
+  rowId,
+  fields,
+  onRowPress,
+  onCellPress,
+  skipLeftPadding = false,
+}) => {
+  // 精确 selector：只取当前行数据
+  const row = useGridStore(
+    useCallback((state) => state.rows.find((r) => r.id === rowId), [rowId])
+  );
 
-  useEffect(() => {
-    const updatedRow = rows.find((r) => r.id === rowId);
-    setRow(updatedRow);
-  }, [rows, rowId]);
+  // 精确订阅：只关心当前行是否有 cell 被选中
+  const isSelectedRow = useGridStore(
+    useCallback((s) => s.selectedCell?.rowId === rowId, [rowId]),
+  );
+  const selectedFieldId = isSelectedRow
+    ? useGridStore.getState().selectedCell?.fieldId
+    : null;
+
+  // 用 ref 保持最新的回调引用，避免子组件因闭包变化而重渲染
+  const onRowPressRef = useRef(onRowPress);
+  onRowPressRef.current = onRowPress;
+  const onCellPressRef = useRef(onCellPress);
+  onCellPressRef.current = onCellPress;
+
+  // 稳定的行级回调 — 只创建一次，rowId 不变则引用不变
+  const handleRowPress = useCallback(() => {
+    onRowPressRef.current?.(rowId);
+  }, [rowId]);
+
+  const handleCellPress = useCallback(
+    (fieldId: string, fieldType: FieldType) => {
+      onCellPressRef.current?.(rowId, fieldId, fieldType);
+    },
+    [rowId]
+  );
 
   if (!row) return null;
-
-  // 当 onCellPress 存在时，单元格级别处理点击（编辑模式）
-  // 否则整行可点击跳转行详情
-  const cellEditMode = !!onCellPress;
 
   const renderCells = () => (
     <View style={{ flexDirection: "row", alignItems: "stretch" }}>
       {fields.map((field) => {
         const cell = row!.cells.get(field.id);
         const cellData: CellData = { fieldId: field.id, value: cell?.value };
+        const isPrimary = field.isPrimary;
+        const isSelected = isSelectedRow && selectedFieldId === field.id;
+
         return (
           <CellContainer
             key={field.id}
             data={cellData}
             fieldType={field.type}
-            isPrimary={field.isPrimary}
+            isPrimary={isPrimary}
             onPress={() => {
-              if (cellEditMode && onCellPress) {
-                onCellPress(rowId, field.id, field.type);
+              if (isPrimary) {
+                handleRowPress();
+              } else if (onCellPress) {
+                handleCellPress(field.id, field.type);
               } else {
-                onPress();
+                handleRowPress();
               }
             }}
-            onInlineSave={(value) => {
-              if (onInlineSave) {
-                onInlineSave(rowId, field.id, value);
-              }
+            onSelect={() => {
+              useGridStore.getState().setSelectedCell({ rowId, fieldId: field.id });
             }}
+            isSelected={isSelected}
           />
         );
       })}
-      <View style={{ width: 200, minHeight: 46, borderBottomWidth: 1, borderBottomColor: "#e0e0e0", borderRightWidth: 1, borderRightColor: "#e0e0e0" }} />
+      <View
+        style={{
+          width: 200,
+          minHeight: 46,
+          borderBottomWidth: 1,
+          borderBottomColor: "#e0e0e0",
+          borderRightWidth: 1,
+          borderRightColor: "#e0e0e0",
+        }}
+      />
     </View>
   );
 
-  // 左侧 padding — 拖拽模式下跳过（由 DraggableRow 的 dragHandle 占位）
-  const leftPadding = skipLeftPadding ? null : <View style={{ width: GridSize.horizontalHeaderPadding }} />;
+  const leftPadding = skipLeftPadding ? null : (
+    <View style={{ width: GridSize.horizontalHeaderPadding }} />
+  );
 
   return (
-    <Animated.View entering={FadeIn.duration(250)}>
-      {cellEditMode ? (
-        // 单元格编辑模式: 不包裹整行 TouchableOpacity，让每个 Cell 独立响应
-        <View style={{ height: GridSize.rowHeight, flexDirection: "row", alignItems: "stretch", backgroundColor: "#fff" }}>
-          {leftPadding}
-          {renderCells()}
-        </View>
-      ) : (
-        // 普通模式: 整行点击跳转行详情
-        <TouchableOpacity
-          style={{ height: GridSize.rowHeight, flexDirection: "row", alignItems: "stretch", backgroundColor: "#fff" }}
-          onPress={onPress}
-          activeOpacity={0.7}
-        >
-          {leftPadding}
-          {renderCells()}
-        </TouchableOpacity>
-      )}
-    </Animated.View>
+    <View
+      style={{
+        height: GridSize.rowHeight,
+        flexDirection: "row",
+        alignItems: "stretch",
+        backgroundColor: "#fff",
+      }}
+    >
+      {leftPadding}
+      {renderCells()}
+    </View>
   );
 };
+
+// React.memo：props 不变时跳过重渲染
+export const MemoizedGridRow = React.memo(MobileGridRow);
+export { MemoizedGridRow as MobileGridRow };

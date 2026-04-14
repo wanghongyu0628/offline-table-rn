@@ -27,7 +27,6 @@ interface Props {
   onRowPress: (rowId: string) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
   onCellPress?: (rowId: string, fieldId: string, fieldType: FieldType) => void;
-  onInlineSave?: (rowId: string, fieldId: string, value: any) => void;
   disabled?: boolean;
   verticalScrollGesture?: any;
 }
@@ -38,7 +37,6 @@ export const DraggableRowList: React.FC<Props> = ({
   onRowPress,
   onReorder,
   onCellPress,
-  onInlineSave,
   disabled = false,
   verticalScrollGesture,
 }) => {
@@ -50,9 +48,8 @@ export const DraggableRowList: React.FC<Props> = ({
             key={row.id}
             rowId={row.id}
             fields={fields}
-            onPress={() => onRowPress(row.id)}
+            onRowPress={onRowPress}
             onCellPress={onCellPress}
-            onInlineSave={onInlineSave}
           />
         ))}
       </>
@@ -71,7 +68,6 @@ export const DraggableRowList: React.FC<Props> = ({
           onRowPress={onRowPress}
           onReorder={onReorder}
           onCellPress={onCellPress}
-          onInlineSave={onInlineSave}
           scrollGesture={verticalScrollGesture}
         />
       ))}
@@ -87,7 +83,6 @@ interface DraggableRowProps {
   onRowPress: (rowId: string) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
   onCellPress?: (rowId: string, fieldId: string, fieldType: FieldType) => void;
-  onInlineSave?: (rowId: string, fieldId: string, value: any) => void;
   scrollGesture?: any;
 }
 
@@ -99,7 +94,6 @@ const DraggableRow: React.FC<DraggableRowProps> = ({
   onRowPress,
   onReorder,
   onCellPress,
-  onInlineSave,
   scrollGesture,
 }) => {
   const isActive = useSharedValue(false);
@@ -141,6 +135,20 @@ const DraggableRow: React.FC<DraggableRowProps> = ({
 
   const animatedStyle = useAnimatedStyle(() => {
     const active = isActive.value;
+    if (!active && top.value === index * ROW_HEIGHT) {
+      return {
+        position: 'absolute',
+        top: index * ROW_HEIGHT,
+        left: 0,
+        right: 0,
+        height: ROW_HEIGHT,
+        zIndex: 1,
+        opacity: 1,
+        elevation: 0,
+        shadowOpacity: 0,
+        backgroundColor: '#fff',
+      };
+    }
     return {
       position: 'absolute',
       top: top.value,
@@ -175,9 +183,8 @@ const DraggableRow: React.FC<DraggableRowProps> = ({
             <MobileGridRow
               rowId={row.id}
               fields={fields}
-              onPress={() => onRowPress(row.id)}
+              onRowPress={onRowPress}
               onCellPress={onCellPress}
-              onInlineSave={onInlineSave}
               skipLeftPadding
             />
           </View>

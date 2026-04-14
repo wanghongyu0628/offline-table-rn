@@ -10,7 +10,7 @@ interface Props {
   onPress?: () => void;
 }
 
-export const CheckboxCell: React.FC<Props> = ({ data, onPress }) => {
+export const CheckboxCell = React.memo<Props>(({ data, onPress }) => {
   const isChecked = data.value as boolean || false;
 
   return (
@@ -22,4 +22,4 @@ export const CheckboxCell: React.FC<Props> = ({ data, onPress }) => {
       )}
     </View>
   );
-};
+});

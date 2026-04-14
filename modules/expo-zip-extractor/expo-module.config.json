@@ -1,0 +1,7 @@
+{
+  "platforms": ["android"],
+  "name": "expo-zip-extractor",
+  "android": {
+    "modules": ["expo.modules.zipextractor.ZipExtractorModule"]
+  }
+}

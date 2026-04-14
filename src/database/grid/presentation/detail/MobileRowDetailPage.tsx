@@ -1,14 +1,18 @@
 // 移动端行详情页 - 对应 AppFlowy 的 mobile_card_detail_screen.dart
 // 支持横向手势滑动切换行（对应 PageView）
-import React, { useCallback, useRef, useState } from 'react';
-import { View, FlatList, Dimensions } from 'react-native';
+//
+// 核心设计（对照 AppFlowy MobileRowDetailBloc + PageController）：
+// 1. 以 rowId 为锚点跟踪当前位置（非 index），与 AppFlowy currentRowId 一致
+// 2. rows 用 useMemo + rowIdKey 依赖，cell 编辑不触发 data 变化
+// 3. 所有 FlatList 回调 useCallback，防止 inline function 引发整页重渲染
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { View, FlatList, Dimensions, ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGridStore } from '@/store/useGridStore';
-import { RowCover } from '@/types/database';
+import { Row } from '@/types/database';
 import { RowDetailAppBar } from './RowDetailAppBar';
 import { RowDetailFab } from './RowDetailFab';
 import { RowDetailContent } from './RowDetailContent';
-import { CoverPicker } from './CoverPicker';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -18,33 +22,91 @@ interface Props {
 }
 
 export const MobileRowDetailPage: React.FC<Props> = ({ rowId, onBack }) => {
-  const rows = useGridStore((s) => s.rows);
   const deleteRow = useGridStore((s) => s.deleteRow);
-  const updateCover = useGridStore((s) => s.updateCover);
 
-  const [showCoverPicker, setShowCoverPicker] = useState(false);
+  // rowIdKey: 只有行增删时才变 → rows memo 稳定 → FlatList data 不变 → 不会重建页面
+  const rowIdKey = useGridStore((s) => s.rows.map((r) => r.id).join(','));
+  const rows = useMemo(() => {
+    return useGridStore.getState().getSortedFilteredRows();
+  }, [rowIdKey]);
 
-  const initialIndex = rows.findIndex((r) => r.id === rowId);
-  const safeInitial = initialIndex >= 0 ? initialIndex : 0;
-  const [currentIndex, setCurrentIndex] = useState(safeInitial);
+  // 以 rowId 为锚点（对应 AppFlowy MobileRowDetailState.currentRowId）
+  // rowId 不随排序/增删变化而失效，index 从 rowId 派生
+  const currentRowIdRef = useRef(rowId);
+  const [currentRowId, setCurrentRowId] = useState(() => {
+    return rows.some((r) => r.id === rowId) ? rowId : (rows[0]?.id ?? '');
+  });
+
+  // 从 rowId 派生 index — 每次渲染重新计算，保证与 rows 一致
+  // 对应 AppFlowy: state.rowInfos.indexWhere((r) => r.rowId == currentRowId)
+  const currentIndex = useMemo(() => {
+    const idx = rows.findIndex((r) => r.id === currentRowId);
+    return idx >= 0 ? idx : 0;
+  }, [rows, currentRowId]);
+
+  const currentRow = rows[currentIndex];
   const flatListRef = useRef<FlatList>(null);
 
-  const safeIndex = Math.min(currentIndex, Math.max(rows.length - 1, 0));
-  const currentRow = rows[safeIndex];
+  // ---- 所有 FlatList 回调全部 useCallback，避免 inline function 引发重渲染 ----
 
+  const keyExtractor = useCallback((item: Row) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: ListRenderItemInfo<Row>) => (
+      <View style={{ width: SCREEN_WIDTH }}>
+        <RowDetailContent rowId={item.id} />
+      </View>
+    ),
+    [],
+  );
+
+  const getItemLayout = useCallback(
+    (_: any, index: number) => ({
+      length: SCREEN_WIDTH,
+      offset: SCREEN_WIDTH * index,
+      index,
+    }),
+    [],
+  );
+
+  // ---- 导航（对照 AppFlowy PageController.previousPage / nextPage）----
+
+  // 滑动结束 → 同步 rowId（对应 AppFlowy onPageChanged → changeRowId）
+  const handleMomentumScrollEnd = useCallback(
+    (e: any) => {
+      const newIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+      const clamped = Math.max(0, Math.min(newIndex, rows.length - 1));
+      const newRowId = rows[clamped]?.id;
+      if (newRowId && newRowId !== currentRowIdRef.current) {
+        currentRowIdRef.current = newRowId;
+        setCurrentRowId(newRowId);
+      }
+    },
+    [rows],
+  );
+
+  // 从 ref 读取最新 rowId，基于排序/过滤后的 rows 做边界检查
   const handlePrevious = useCallback(() => {
-    if (currentIndex <= 0) return;
-    const newIndex = currentIndex - 1;
-    flatListRef.current?.scrollToIndex({ index: newIndex, animated: true });
-    setCurrentIndex(newIndex);
-  }, [currentIndex]);
+    const idx = rows.findIndex((r) => r.id === currentRowIdRef.current);
+    if (idx <= 0) return;
+    const newIdx = idx - 1;
+    const newRowId = rows[newIdx].id;
+    currentRowIdRef.current = newRowId;
+    setCurrentRowId(newRowId);
+    flatListRef.current?.scrollToIndex({ index: newIdx, animated: true });
+  }, [rows]);
 
   const handleNext = useCallback(() => {
-    if (currentIndex >= rows.length - 1) return;
-    const newIndex = currentIndex + 1;
-    flatListRef.current?.scrollToIndex({ index: newIndex, animated: true });
-    setCurrentIndex(newIndex);
-  }, [currentIndex, rows.length]);
+    const idx = rows.findIndex((r) => r.id === currentRowIdRef.current);
+    if (idx < 0 || idx >= rows.length - 1) return;
+    const newIdx = idx + 1;
+    const newRowId = rows[newIdx].id;
+    currentRowIdRef.current = newRowId;
+    setCurrentRowId(newRowId);
+    flatListRef.current?.scrollToIndex({ index: newIdx, animated: true });
+  }, [rows]);
+
+  // ---- 业务操作 ----
 
   const handleDeleteRow = useCallback(() => {
     if (currentRow) {
@@ -65,30 +127,21 @@ export const MobileRowDetailPage: React.FC<Props> = ({ rowId, onBack }) => {
       height: 52,
       visibility: true,
     };
-    // 在当前行后面插入
     const store = useGridStore.getState();
     const newRows = [...store.rows];
-    const insertAt = safeIndex + 1;
+    const insertAt = currentIndex + 1;
     newRows.splice(insertAt, 0, newRow);
     useGridStore.setState({ rows: newRows });
-  }, [currentRow, safeIndex]);
+  }, [currentRow, currentIndex]);
 
-  // 封面选择回调 - 对应 AppFlowy _onInsertNetworkFile
-  const handleCoverSelect = useCallback((cover: RowCover) => {
-    if (currentRow) {
-      updateCover(currentRow.id, cover);
-    }
-    setShowCoverPicker(false);
-  }, [currentRow, updateCover]);
-
-  const handleMomentumScrollEnd = useCallback(
-    (e: any) => {
-      const newIndex = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-      if (newIndex !== currentIndex && newIndex >= 0 && newIndex < rows.length) {
-        setCurrentIndex(newIndex);
-      }
+  // 滚动失败时延迟重试
+  const handleScrollToIndexFailed = useCallback(
+    (info: { index: number; highestMeasuredFrameIndex: number; averageItemLength: number }) => {
+      setTimeout(() => {
+        flatListRef.current?.scrollToIndex({ index: info.index, animated: false });
+      }, 100);
     },
-    [currentIndex, rows.length]
+    [],
   );
 
   if (rows.length === 0) return null;
@@ -100,8 +153,6 @@ export const MobileRowDetailPage: React.FC<Props> = ({ rowId, onBack }) => {
         onClose={onBack ?? (() => {})}
         onDeleteRow={handleDeleteRow}
         onDuplicateRow={handleDuplicateRow}
-        onAddCover={() => setShowCoverPicker(true)}
-        hasCover={!!currentRow?.cover}
       />
 
       {/* PageView 横向滑动 */}
@@ -109,42 +160,30 @@ export const MobileRowDetailPage: React.FC<Props> = ({ rowId, onBack }) => {
         <FlatList
           ref={flatListRef}
           data={rows}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <RowDetailContent rowId={item.id} />}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          initialScrollIndex={safeInitial}
-          onScrollToIndexFailed={() => {}}
-          getItemLayout={(_, index) => ({
-            length: SCREEN_WIDTH,
-            offset: SCREEN_WIDTH * index,
-            index,
-          })}
+          initialScrollIndex={currentIndex}
+          onScrollToIndexFailed={handleScrollToIndexFailed}
+          getItemLayout={getItemLayout}
           onMomentumScrollEnd={handleMomentumScrollEnd}
-          initialNumToRender={3}
-          maxToRenderPerBatch={3}
-          windowSize={5}
+          initialNumToRender={5}
+          maxToRenderPerBatch={5}
+          windowSize={21}
+          removeClippedSubviews={false}
+          style={{ flex: 1 }}
         />
 
-        {/* 浮动导航条 */}
+        {/* 浮动导航条 - index 从 currentRowId 派生 */}
         <RowDetailFab
-          currentIndex={safeIndex}
+          currentIndex={currentIndex}
           totalCount={rows.length}
           onPrevious={handlePrevious}
           onNext={handleNext}
         />
       </View>
-
-      {/* 封面选择器 - 对应 AppFlowy FileUploadMenu */}
-      {showCoverPicker && (
-        <View className="absolute inset-0 z-50">
-          <CoverPicker
-            onSelect={handleCoverSelect}
-            onClose={() => setShowCoverPicker(false)}
-          />
-        </View>
-      )}
     </SafeAreaView>
   );
 };
