@@ -10,6 +10,17 @@ import { ensureMediaDir, getImportTempDir } from "./storageService";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { scanImageForQrCode } from "./qrScanService";
 
+// 二维码扫描统计：按字段维度
+export interface QrFieldStats {
+  fieldName: string;
+  totalImages: number;
+  recognized: number;
+}
+
+export interface QrScanStats {
+  fields: QrFieldStats[];
+}
+
 // 待嵌入的图片信息
 interface EmbeddedImage {
   rowIndex: number;
@@ -535,11 +546,13 @@ const importFromLargeExcel = async (
   dbName: string,
   onProgress?: (percent: number, message: string) => void,
   options?: { scanQrCode?: boolean },
-): Promise<{ fields: Field[]; rows: Row[] }> => {
+): Promise<{ fields: Field[]; rows: Row[]; qrScanStats?: QrScanStats }> => {
   // 1) Native 流式解压到外部存储临时目录（用户可见）
   const tempRoot = getImportTempDir();
   const extractDir = new FsDir(tempRoot, `xlsx_extract_${Date.now()}`);
   extractDir.create({ intermediates: true, overwrite: true });
+
+  let qrScanStats: QrScanStats | undefined;
 
   try {
     onProgress?.(5, '正在解压文件...');
@@ -605,17 +618,30 @@ const importFromLargeExcel = async (
 
       if (qrColumns.size > 0) {
         onProgress?.(85, '正在识别二维码...');
+        // 按列分组收集图片
+        const imagesByCol = new Map<number, { files: MediaFile[]; recognized: number }>();
+        for (const col of qrColumns) {
+          imagesByCol.set(col, { files: [], recognized: 0 });
+        }
         const allEntries = Array.from(imageMap.entries());
-        const qrEntries = allEntries.filter(([key]) => {
+        const qrEntries = allEntries.filter(([key, files]) => {
           const col = parseInt(key.split('_')[1], 10);
-          return qrColumns.has(col);
+          if (!qrColumns.has(col)) return false;
+          imagesByCol.get(col)!.files.push(...files);
+          return true;
         });
+
         let scanned = 0;
-        for (const [, files] of qrEntries) {
+        for (const [key, files] of qrEntries) {
+          const col = parseInt(key.split('_')[1], 10);
+          const stats = imagesByCol.get(col)!;
           for (const mf of files) {
             try {
               const qrData = await scanImageForQrCode(mf.url);
-              if (qrData) mf.qrData = qrData;
+              if (qrData) {
+                mf.qrData = qrData;
+                stats.recognized++;
+              }
             } catch { /* 忽略单张扫描失败 */ }
           }
           scanned++;
@@ -624,7 +650,17 @@ const importFromLargeExcel = async (
               `正在识别二维码 ${scanned}/${qrEntries.length}`);
           }
         }
-        console.log(`[Excel导入-大文件] 二维码识别完成：扫描 ${qrEntries.length} 个单元格，列: ${Array.from(qrColumns).map(i => fields[i].name).join(', ')}`);
+
+        // 收集统计
+        const fieldStats: QrFieldStats[] = [];
+        for (const col of qrColumns) {
+          const s = imagesByCol.get(col)!;
+          if (s.files.length > 0) {
+            fieldStats.push({ fieldName: fields[col].name, totalImages: s.files.length, recognized: s.recognized });
+          }
+        }
+        if (fieldStats.length > 0) qrScanStats = { fields: fieldStats };
+        console.log(`[Excel导入-大文件] 二维码识别完成：`, JSON.stringify(fieldStats));
       }
     }
 
@@ -661,7 +697,7 @@ const importFromLargeExcel = async (
         };
       });
 
-    return { fields, rows };
+    return { fields, rows, qrScanStats };
   } finally {
     // 6) 清理临时解压目录
     await ZipExtractor.deleteDir(toNativePath(extractDir.uri)).catch(() => {});
@@ -677,7 +713,7 @@ export const importFromExcel = async (
   dbName: string,
   onProgress?: (percent: number, message: string) => void,
   options?: { scanQrCode?: boolean },
-): Promise<{ fields: Field[]; rows: Row[] }> => {
+): Promise<{ fields: Field[]; rows: Row[]; qrScanStats?: QrScanStats }> => {
   try {
     const file = new FsFile(filePath);
     const info = file.info() as any;
@@ -750,6 +786,7 @@ export const importFromExcel = async (
     }));
 
     // === 二维码识别：仅对列名含"编码"或"二维码"的图片列扫描 ===
+    let qrScanStats: QrScanStats | undefined;
     if (options?.scanQrCode) {
       const qrColumns = new Set<number>();
       fields.forEach((f, i) => {
@@ -762,17 +799,30 @@ export const importFromExcel = async (
 
       if (qrColumns.size > 0) {
         onProgress?.(85, '正在识别二维码...');
+        // 按列分组收集图片
+        const imagesByCol = new Map<number, { files: MediaFile[]; recognized: number }>();
+        for (const col of qrColumns) {
+          imagesByCol.set(col, { files: [], recognized: 0 });
+        }
         const allEntries = Array.from(imageMap.entries());
-        const qrEntries = allEntries.filter(([key]) => {
+        const qrEntries = allEntries.filter(([key, files]) => {
           const col = parseInt(key.split('_')[1], 10);
-          return qrColumns.has(col);
+          if (!qrColumns.has(col)) return false;
+          imagesByCol.get(col)!.files.push(...files);
+          return true;
         });
+
         let scanned = 0;
         for (const [key, files] of qrEntries) {
+          const col = parseInt(key.split('_')[1], 10);
+          const stats = imagesByCol.get(col)!;
           for (const mf of files) {
             try {
               const qrData = await scanImageForQrCode(mf.url);
-              if (qrData) mf.qrData = qrData;
+              if (qrData) {
+                mf.qrData = qrData;
+                stats.recognized++;
+              }
             } catch { /* 忽略单张扫描失败 */ }
           }
           scanned++;
@@ -781,7 +831,17 @@ export const importFromExcel = async (
               `正在识别二维码 ${scanned}/${qrEntries.length}`);
           }
         }
-        console.log(`[Excel导入] 二维码识别完成：扫描 ${qrEntries.length} 个单元格，列: ${Array.from(qrColumns).map(i => fields[i].name).join(', ')}`);
+
+        // 收集统计
+        const fieldStats: QrFieldStats[] = [];
+        for (const col of qrColumns) {
+          const s = imagesByCol.get(col)!;
+          if (s.files.length > 0) {
+            fieldStats.push({ fieldName: fields[col].name, totalImages: s.files.length, recognized: s.recognized });
+          }
+        }
+        if (fieldStats.length > 0) qrScanStats = { fields: fieldStats };
+        console.log(`[Excel导入] 二维码识别完成：`, JSON.stringify(fieldStats));
       }
     }
 
@@ -820,7 +880,7 @@ export const importFromExcel = async (
         };
       });
 
-    return { fields, rows };
+    return { fields, rows, qrScanStats };
   } catch (error) {
     console.error("导入 Excel 失败:", error);
     throw error;

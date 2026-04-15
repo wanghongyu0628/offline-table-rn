@@ -8,7 +8,8 @@
     "scheme": "offlinetablern",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.wanghongyu.offlinetablern"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +19,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.wanghongyu.offlinetablern"
+      "package": "com.wanghongyu.offlinetablern",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "bundler": "metro",

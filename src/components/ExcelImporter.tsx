@@ -97,14 +97,23 @@ export const ExcelImporter: React.FC<Props> = ({
       }
 
       const dbName = viewName || 'default';
-      const { fields: importedFields, rows: importedRows } =
+      const { fields: importedFields, rows: importedRows, qrScanStats } =
         await importFromExcel(file.uri, dbName, (percent, message) => {
           setProgress({ percent, message });
         }, { scanQrCode });
 
+      // 构建成功提示
+      let successMsg = `已导入 ${importedRows.length} 行、${importedFields.length} 列`;
+      if (qrScanStats && qrScanStats.fields.length > 0) {
+        const lines = qrScanStats.fields.map(
+          s => `${s.fieldName}：${s.recognized}/${s.totalImages}`
+        );
+        successMsg += `\n\n二维码识别：\n${lines.join('\n')}`;
+      }
+
       Alert.alert(
         '导入成功',
-        `已导入 ${importedRows.length} 行、${importedFields.length} 列`,
+        successMsg,
         [
           {
             text: '确定',
