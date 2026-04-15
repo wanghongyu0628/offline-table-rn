@@ -25,6 +25,7 @@ import {
   NativeSyntheticEvent,
   ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -116,6 +117,8 @@ export const MobileGridPage: React.FC<Props> = ({
   const updateCell = useGridStore((state) => state.updateCell);
   const sorts = useGridStore((state) => state.sorts);
   const filters = useGridStore((state) => state.filters);
+  const renameGrid = useGridStore((state) => state.renameGrid);
+  const currentGridId = useGridStore((state) => state.currentGridId);
   // rowIdKey: 只有增删行时才变化的字符串，用于 memo displayRowIds
   const rowIdKey = useGridStore((s) => s.rows.map((r) => r.id).join(","));
 
@@ -423,21 +426,32 @@ export const MobileGridPage: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Row 1.5: 数据库名称 */}
+        {/* Row 1.5: 数据库名称 — 点击可直接编辑 */}
         <View
           style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}
         >
-          <Text
+          <TextInput
             style={{
               fontSize: 26,
               fontWeight: "700",
               color: "#333",
               lineHeight: 32,
+              paddingVertical: 0,
+              paddingHorizontal: 0,
+            }}
+            value={view.name}
+            onChangeText={(text) => {
+              if (currentGridId) renameGrid(currentGridId, text);
+            }}
+            onBlur={() => {
+              // 空名称时恢复原名
+              if (!view.name.trim() && currentGridId) {
+                renameGrid(currentGridId, 'Untitled');
+              }
             }}
             numberOfLines={1}
-          >
-            {view.name}
-          </Text>
+            returnKeyType="done"
+          />
         </View>
 
         {/* Row 2: Toolbar */}

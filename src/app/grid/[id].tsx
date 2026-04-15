@@ -1,7 +1,7 @@
 // Grid 视图页面 - 动态路由 /grid/:id
 import React, { useEffect } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGridStore } from '@/store/useGridStore';
 import { MobileGridPage } from '@/database/grid/presentation/MobileGridPage';
@@ -32,8 +32,9 @@ export default function GridScreen() {
   if (isLoading || currentGridId !== id) {
     return (
       <SafeAreaView className="flex-1 bg-white">
-        <View className="flex-1 items-center justify-center bg-white">
+        <View className="flex-1 items-center justify-center bg-white gap-3">
           <ActivityIndicator size="large" color="#007AFF" />
+          <Text className="text-[14px] text-[#999] mt-2">正在加载数据库...</Text>
         </View>
       </SafeAreaView>
     );

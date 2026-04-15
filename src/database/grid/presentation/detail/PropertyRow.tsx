@@ -15,6 +15,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  ToastAndroid,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -595,7 +596,7 @@ export const MediaEditor: React.FC<{
     return newFile;
   };
 
-  // 添加图片后静默扫描二维码 → 检测到则更新该文件的 qrData
+  // 添加图片后静默扫描二维码 → 检测到则更新该文件的 qrData + 提示
   const addFileWithQrScan = async (url: string, name: string) => {
     const newFile = await addFile(url, name);
     if (!newFile) return;
@@ -603,11 +604,16 @@ export const MediaEditor: React.FC<{
     if (!isImage) return;
 
     // 异步扫描，不阻塞 UI
-    // 注意：files 是闭包捕获的旧值（addFile 已将 newFile 加入 store），
-    // 所以不能靠 files.map() 更新，必须显式包含 newFile
     scanImageForQrCode(newFile.url || url).then((qrData) => {
       if (!qrData) return;
       onSave([...files, { ...newFile, qrData }]);
+      // 非阻断提示
+      const short = qrData.length > 30 ? qrData.substring(0, 30) + '...' : qrData;
+      if (Platform.OS === 'android') {
+        ToastAndroid.show(`识别到二维码: ${short}`, ToastAndroid.SHORT);
+      } else {
+        Alert.alert('识别到二维码', short);
+      }
     }).catch(() => {});
   };
 

@@ -2,8 +2,8 @@
   "expo": {
     "name": "offline-table-rn",
     "slug": "offline-table-rn",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "version": "0.0.1",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "offlinetablern",
     "userInterfaceStyle": "automatic",

@@ -1,14 +1,15 @@
 // 可滑动 Grid 卡片 — 参考 AppFlowy 首页卡片
 // 左滑显示收藏/删除操作
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { Grid } from '@/types/database';
-import { getGridStorageInfo, formatFileSize, StorageInfo } from '@/services/storageService';
+import { formatFileSize, StorageInfo } from '@/services/storageService';
 
 interface Props {
   grid: Grid;
+  storage: StorageInfo | null;
   onPress: () => void;
   onToggleFavorite: () => void;
   onDelete: () => void;
@@ -30,12 +31,7 @@ const formatRelativeTime = (timestamp: number): string => {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 };
 
-export const GridCard: React.FC<Props> = ({ grid, onPress, onToggleFavorite, onDelete }) => {
-  const [storage, setStorage] = useState<StorageInfo | null>(null);
-
-  useEffect(() => {
-    getGridStorageInfo(grid.id).then(setStorage).catch(() => {});
-  }, [grid.id]);
+export const GridCard: React.FC<Props> = ({ grid, storage, onPress, onToggleFavorite, onDelete }) => {
 
   const renderRightActions = () => (
     <View style={s.actions}>

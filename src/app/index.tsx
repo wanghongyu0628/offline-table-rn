@@ -34,8 +34,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     loadGrids();
-    // 异步计算存储统计（不阻塞 UI）
-    getTotalStorageInfo().then(setStorageInfo).catch(() => {});
+    refreshStorage();
   }, []);
 
   const handleCreate = async (name: string) => {
@@ -44,8 +43,14 @@ export default function HomeScreen() {
     router.push(`/grid/${gridId}`);
   };
 
+  const refreshStorage = () => {
+    getTotalStorageInfo().then(setStorageInfo).catch(() => {});
+    getAllGridsStorageInfo().then(setGridStorageMap).catch(() => {});
+  };
+
   const handleTabPress = (tabName: string) => {
     setActiveTab(tabName as TabKey);
+    if (tabName === 'home') refreshStorage();
   };
 
   // 获取当前列表数据
@@ -84,6 +89,7 @@ export default function HomeScreen() {
   const renderItem = ({ item }: { item: typeof grids[0] }) => (
     <GridCard
       grid={item}
+      storage={gridStorageMap.get(item.id) ?? null}
       onPress={() => router.push(`/grid/${item.id}`)}
       onToggleFavorite={() => toggleFavorite(item.id)}
       onDelete={() => softDeleteGrid(item.id)}

@@ -31,9 +31,10 @@ interface GridStore {
   selectedCell: SelectedCell | null;
   setSelectedCell: (cell: SelectedCell | null) => void;
 
-  // 排序 & 过滤 state
+  // 排序 & 过滤 state（每个 database 独立保存）
   sorts: Sort[];
   filters: Filter[];
+  privateSortFilters: Map<string, { sorts: Sort[]; filters: Filter[] }>;
 
   // Grid 列表 actions
   loadGrids: () => Promise<void>;
@@ -70,6 +71,7 @@ interface GridStore {
   removeCover: (rowId: string) => void;
 
   // 排序 & 过滤 actions
+  persistSortFilters: () => void;
   addSort: (sort: Omit<Sort, 'id'>) => void;
   removeSort: (sortId: string) => void;
   updateSort: (sortId: string, updates: Partial<Pick<Sort, 'fieldId' | 'condition'>>) => void;
@@ -100,6 +102,7 @@ export const useGridStore = create<GridStore>((set, get) => ({
   setSelectedCell: (cell) => set({ selectedCell: cell }),
   sorts: [],
   filters: [],
+  privateSortFilters: new Map(),
 
   // ===== Grid 列表操作 =====
 
@@ -267,6 +270,13 @@ export const useGridStore = create<GridStore>((set, get) => ({
   },
 
   openGrid: async (gridId: string) => {
+    // 切换前保存当前 database 的 sorts/filters
+    const prevId = get().currentGridId;
+    if (prevId) {
+      const sf = get().privateSortFilters;
+      sf.set(prevId, { sorts: get().sorts, filters: get().filters });
+    }
+
     set({ isLoading: true, currentGridId: gridId });
     try {
       const grid = await db.getGrid(gridId);
@@ -313,18 +323,24 @@ export const useGridStore = create<GridStore>((set, get) => ({
           newRows.push(row);
         }
 
+        const savedNew = get().privateSortFilters.get(gridId) ?? { sorts: [], filters: [] };
         set({
           viewName: grid.name,
           fields: [field1, field2, field3, field4, field5],
           rows: newRows,
           isLoading: false,
+          sorts: savedNew.sorts,
+          filters: savedNew.filters,
         });
       } else {
+        const savedOld = get().privateSortFilters.get(gridId) ?? { sorts: [], filters: [] };
         set({
           viewName: grid.name,
           fields,
           rows,
           isLoading: false,
+          sorts: savedOld.sorts,
+          filters: savedOld.filters,
         });
       }
     } catch (error) {
@@ -560,12 +576,21 @@ export const useGridStore = create<GridStore>((set, get) => ({
 
   // ===== 排序 & 过滤操作 =====
 
+  // 保存当前 sorts/filters 到 privateSortFilters
+  persistSortFilters: () => {
+    const gid = get().currentGridId;
+    if (!gid) return;
+    get().privateSortFilters.set(gid, { sorts: get().sorts, filters: get().filters });
+  },
+
   addSort: (sort) => {
     set((state) => ({ sorts: [...state.sorts, { ...sort, id: `sort_${Date.now()}` }] }));
+    get().persistSortFilters();
   },
 
   removeSort: (sortId) => {
     set((state) => ({ sorts: state.sorts.filter((s) => s.id !== sortId) }));
+    get().persistSortFilters();
   },
 
   updateSort: (sortId, updates) => {
@@ -574,6 +599,7 @@ export const useGridStore = create<GridStore>((set, get) => ({
         s.id === sortId ? { ...s, ...updates } : s
       ),
     }));
+    get().persistSortFilters();
   },
 
   toggleSortDirection: (sortId) => {
@@ -584,18 +610,22 @@ export const useGridStore = create<GridStore>((set, get) => ({
           : s
       ),
     }));
+    get().persistSortFilters();
   },
 
   clearSorts: () => {
     set({ sorts: [] });
+    get().persistSortFilters();
   },
 
   addFilter: (filter) => {
     set((state) => ({ filters: [...state.filters, { ...filter, id: `filter_${Date.now()}` }] }));
+    get().persistSortFilters();
   },
 
   removeFilter: (filterId) => {
     set((state) => ({ filters: state.filters.filter((f) => f.id !== filterId) }));
+    get().persistSortFilters();
   },
 
   updateFilter: (filterId, updates) => {
@@ -604,10 +634,12 @@ export const useGridStore = create<GridStore>((set, get) => ({
         f.id === filterId ? { ...f, ...updates } : f
       ),
     }));
+    get().persistSortFilters();
   },
 
   clearFilters: () => {
     set({ filters: [] });
+    get().persistSortFilters();
   },
 
   // 排序 & 过滤后的行

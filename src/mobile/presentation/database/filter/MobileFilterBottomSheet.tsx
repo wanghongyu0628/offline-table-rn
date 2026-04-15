@@ -13,6 +13,8 @@ import {
   FlatList,
   TextInput,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Field, FieldType } from '@/types/database';
@@ -124,7 +126,10 @@ export const FilterBottomSheet: React.FC<Props> = ({ visible, onClose }) => {
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={s.overlay}>
+      <KeyboardAvoidingView
+        style={s.overlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <TouchableOpacity
           style={s.backdrop}
           activeOpacity={1}
@@ -309,7 +314,7 @@ export const FilterBottomSheet: React.FC<Props> = ({ visible, onClose }) => {
             </View>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -328,7 +333,8 @@ const s = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingBottom: 34,
-    height: '75%',
+    maxHeight: '75%',
+    minHeight: '50%',
   },
   dragHandle: {
     width: 36,
