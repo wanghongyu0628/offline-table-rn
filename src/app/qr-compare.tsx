@@ -108,7 +108,13 @@ export default function QrCompareScreen() {
         <View style={s.headerRight} />
       </View>
 
-      <StepIndicator currentStep={stepIndex(step)} />
+      <StepIndicator
+        currentStep={stepIndex(step)}
+        onStepPress={(i) => {
+          if (i === 0) setStep('database');
+          else if (i === 1) setStep('images');
+        }}
+      />
 
       {step === 'database' && <ExcelStep onNext={handleDatabaseNext} />}
       {step === 'images' && (
@@ -125,7 +131,13 @@ export default function QrCompareScreen() {
         />
       )}
       {step === 'results' && report && (
-        <ResultStep report={report} onBack={handleBackToHome} />
+        <ResultStep
+          report={report}
+          dbCodeSet={report.dbCodeSet ?? new Set()}
+          onBack={handleBackToHome}
+          onReselectImages={() => setStep('images')}
+          onReportUpdate={(newReport) => setReport(newReport)}
+        />
       )}
     </SafeAreaView>
   );

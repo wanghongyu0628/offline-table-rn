@@ -33,11 +33,15 @@ export const scanImageForQrCode = async (
 export const scanImageForAllQrCodes = async (
   imageUri: string,
 ): Promise<QrScanResult[]> => {
-  // 1. 优先使用自建 ExpoQrScanner — 不压缩原图，多变体合并，识别率最高
+  // 1. 优先使用自建 ExpoQrScanner — 不压缩原图，分块放大扫描
   if (QrScanner.isAvailable) {
     try {
-      const results = await QrScanner.scanImage(imageUri);
-      console.log('[QR扫描] ExpoQrScanner 结果数:', results.length);
+      const response = await QrScanner.scanImage(imageUri);
+      const results = response.results ?? [];
+      console.log('[QR扫描] ExpoQrScanner 检测:', results.length, '唯一:', response.uniqueCount);
+      if (response.duplicates?.length > 0) {
+        console.log('[QR扫描] 重复码:', response.duplicates.join(', '));
+      }
       if (results.length > 0) {
         return results.filter((r) => !!r.content).map((r) => ({
           content: r.content,
@@ -79,5 +83,28 @@ export const scanImageForAllQrCodes = async (
     console.warn('[QR扫描] ZXing 失败:', e);
   }
 
+  return [];
+};
+
+/** 扫描图片指定矩形区域（放大 4x + 重度预处理，用于手动框选补扫） */
+export const scanImageRegion = async (
+  imageUri: string,
+  region: { left: number; top: number; right: number; bottom: number },
+): Promise<QrScanResult[]> => {
+  if (QrScanner.isAvailable) {
+    try {
+      const response = await QrScanner.scanRegion(imageUri, region);
+      const results = response.results ?? [];
+      console.log('[QR扫描] scanRegion 检测:', results.length);
+      if (results.length > 0) {
+        return results.filter((r) => !!r.content).map((r) => ({
+          content: r.content,
+          boundingBox: r.boundingBox,
+        }));
+      }
+    } catch (e) {
+      console.warn('[QR扫描] scanRegion 失败:', e);
+    }
+  }
   return [];
 };

@@ -126,23 +126,13 @@ export const MobileGridPage: React.FC<Props> = ({
   const [showFieldList, setShowFieldList] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSort, setShowSort] = useState(false);
-  const [editingName, setEditingName] = useState<string | null>(null);
   const [showFilter, setShowFilter] = useState(false);
   const [headerDragActive, setHeaderDragActive] = useState(false);
 
   // 行内编辑状态（UI 线程用，拦截 auto-scroll）
-  // 注意：不在组件中直接订阅 selectedCell，避免选中变化触发整页重渲染影响行内编辑
-  const inlineEditingSV = useSharedValue(false);
-  useEffect(() => {
-    const unsub = useGridStore.subscribe((state, prev) => {
-      if (state.selectedCell !== prev.selectedCell) {
-        const cell = state.selectedCell;
-        const ft = cell ? state.fields.find((f) => f.id === cell.fieldId)?.type : undefined;
-        inlineEditingSV.value = cell !== null && isInlineEditableType(ft ?? FieldType.RichText);
-      }
-    });
-    return unsub;
-  }, [fields]);
+  const selectedCell = useGridStore((s) => s.selectedCell);
+  const isInlineEditing = selectedCell !== null &&
+    isInlineEditableType(fields.find((f) => f.id === selectedCell.fieldId)?.type ?? FieldType.RichText);
 
   // === 水平滚动同步（UI 线程 — 仅从用户正在拖动的一方同步，编辑态拦截 auto-scroll） ===
 
@@ -150,7 +140,13 @@ export const MobileGridPage: React.FC<Props> = ({
   const contentScrollRef = useAnimatedRef<ScrollView>();
   const activeScroller = useSharedValue<'none' | 'header' | 'content'>('none');
   const savedScrollX = useSharedValue(0);
+  const inlineEditingSV = useSharedValue(false);
   const isCorrectingSV = useSharedValue(false);
+
+  // 同步 JS 的 isInlineEditing → UI 线程 shared value
+  useEffect(() => {
+    inlineEditingSV.value = isInlineEditing;
+  }, [isInlineEditing]);
 
   // 表头滚动 → 同步内容区
   const headerScrollHandler = useAnimatedScrollHandler({
@@ -214,7 +210,6 @@ export const MobileGridPage: React.FC<Props> = ({
 
   const handleOpenFirstRow = useCallback(() => {
     const store = useGridStore.getState();
-    // 优先打开选中单元格所在行，否则打开第一行
     const targetRowId = store.selectedCell?.rowId || store.rows[0]?.id;
     if (targetRowId) {
       handleOpenRowDetail(targetRowId);
@@ -432,52 +427,32 @@ export const MobileGridPage: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Row 1.5: 数据库名称 — 点击切换为 TextInput 编辑，避免常驻 TextInput 抢占焦点 */}
+        {/* Row 1.5: 数据库名称 — 点击可直接编辑 */}
         <View
           style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 }}
         >
-          {editingName !== null ? (
-            <TextInput
-              autoFocus
-              style={{
-                fontSize: 26,
-                fontWeight: "700",
-                color: "#333",
-                lineHeight: 32,
-                paddingVertical: 0,
-                paddingHorizontal: 0,
-              }}
-              value={editingName}
-              onChangeText={setEditingName}
-              onBlur={() => {
-                const finalName = editingName.trim() || 'Untitled';
-                setEditingName(null);
-                if (currentGridId && finalName !== view.name) {
-                  renameGrid(currentGridId, finalName);
-                }
-              }}
-              numberOfLines={1}
-              returnKeyType="done"
-            />
-          ) : (
-            <TouchableOpacity
-              onPress={() => setEditingName(view.name)}
-              activeOpacity={0.6}
-              style={{ paddingVertical: 0 }}
-            >
-              <Text
-                style={{
-                  fontSize: 26,
-                  fontWeight: "700",
-                  color: "#333",
-                  lineHeight: 32,
-                }}
-                numberOfLines={1}
-              >
-                {view.name}
-              </Text>
-            </TouchableOpacity>
-          )}
+          <TextInput
+            style={{
+              fontSize: 26,
+              fontWeight: "700",
+              color: "#333",
+              lineHeight: 32,
+              paddingVertical: 0,
+              paddingHorizontal: 0,
+            }}
+            value={view.name}
+            onChangeText={(text) => {
+              if (currentGridId) renameGrid(currentGridId, text);
+            }}
+            onBlur={() => {
+              // 空名称时恢复原名
+              if (!view.name.trim() && currentGridId) {
+                renameGrid(currentGridId, 'Untitled');
+              }
+            }}
+            numberOfLines={1}
+            returnKeyType="done"
+          />
         </View>
 
         {/* Row 2: Toolbar */}
