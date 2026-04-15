@@ -18,6 +18,7 @@ const FIELD_ICON_MAP: Record<FieldType, string> = {
   [FieldType.Media]: 'image-outline',
   [FieldType.LastEditedTime]: 'time-outline',
   [FieldType.CreatedTime]: 'time-outline',
+  [FieldType.QRCode]: 'qr-code-outline',
 };
 
 const FIELD_COLOR_MAP: Record<FieldType, string> = {
@@ -37,6 +38,7 @@ const FIELD_COLOR_MAP: Record<FieldType, string> = {
   [FieldType.Media]: '#E91E63',
   [FieldType.LastEditedTime]: '#667085',
   [FieldType.CreatedTime]: '#667085',
+  [FieldType.QRCode]: '#FF9800',
 };
 
 export function getFieldIcon(type: FieldType): string {

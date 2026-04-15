@@ -8,6 +8,7 @@ import JSZip from "jszip";
 import { ZipExtractor } from "../../modules/expo-zip-extractor/src";
 import { ensureMediaDir, getImportTempDir } from "./storageService";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import { scanImageForQrCode } from "./qrScanService";
 
 // 待嵌入的图片信息
 interface EmbeddedImage {
@@ -28,7 +29,7 @@ interface DispImgCell {
 // 展开列映射：媒体字段按最大图片数拆成多列
 interface ExpandedCol {
   fieldIndex: number; // 原始字段索引
-  imageIndex: number; // -1=非媒体列，0+=该列的第几张图
+  imageIndex: number; // -1=非媒体列，-2=QR码列，0+=该列的第几张图
   header: string;
 }
 
@@ -533,6 +534,7 @@ const importFromLargeExcel = async (
   filePath: string,
   dbName: string,
   onProgress?: (percent: number, message: string) => void,
+  options?: { scanQrCode?: boolean },
 ): Promise<{ fields: Field[]; rows: Row[] }> => {
   // 1) Native 流式解压到外部存储临时目录（用户可见）
   const tempRoot = getImportTempDir();
@@ -590,6 +592,42 @@ const importFromLargeExcel = async (
       isPrimary: i === 0,
     }));
 
+    // 5.5) 二维码识别：仅对列名含"编码"或"二维码"的图片列扫描
+    if (options?.scanQrCode) {
+      const qrColumns = new Set<number>();
+      fields.forEach((f, i) => {
+        if (f.type !== FieldType.Media) return;
+        const name = f.name.toLowerCase();
+        if (name.includes('编码') || name.includes('二维码')) {
+          qrColumns.add(i);
+        }
+      });
+
+      if (qrColumns.size > 0) {
+        onProgress?.(85, '正在识别二维码...');
+        const allEntries = Array.from(imageMap.entries());
+        const qrEntries = allEntries.filter(([key]) => {
+          const col = parseInt(key.split('_')[1], 10);
+          return qrColumns.has(col);
+        });
+        let scanned = 0;
+        for (const [, files] of qrEntries) {
+          for (const mf of files) {
+            try {
+              const qrData = await scanImageForQrCode(mf.url);
+              if (qrData) mf.qrData = qrData;
+            } catch { /* 忽略单张扫描失败 */ }
+          }
+          scanned++;
+          if (scanned % 5 === 0 || scanned === qrEntries.length) {
+            onProgress?.(85 + Math.round((scanned / qrEntries.length) * 10),
+              `正在识别二维码 ${scanned}/${qrEntries.length}`);
+          }
+        }
+        console.log(`[Excel导入-大文件] 二维码识别完成：扫描 ${qrEntries.length} 个单元格，列: ${Array.from(qrColumns).map(i => fields[i].name).join(', ')}`);
+      }
+    }
+
     // 6) 构建 Row[]
     const rows: Row[] = bodyRows
       .filter((r) => r && r.some((v) => v !== ""))
@@ -638,6 +676,7 @@ export const importFromExcel = async (
   filePath: string,
   dbName: string,
   onProgress?: (percent: number, message: string) => void,
+  options?: { scanQrCode?: boolean },
 ): Promise<{ fields: Field[]; rows: Row[] }> => {
   try {
     const file = new FsFile(filePath);
@@ -647,7 +686,7 @@ export const importFromExcel = async (
     // 大文件（>100MB）且 native 模块可用 → 走 native 解压路径
     console.log('[Excel导入] fileSize:', fileSize, 'ZipExtractor.isAvailable:', ZipExtractor.isAvailable);
     if (fileSize > MAX_IMPORT_SIZE && ZipExtractor.isAvailable) {
-      return await importFromLargeExcel(filePath, dbName, onProgress);
+      return await importFromLargeExcel(filePath, dbName, onProgress, options);
     }
 
     // 小文件或 native 不可用 → 原有 in-memory 路径（仍做大小保护）
@@ -709,6 +748,42 @@ export const importFromExcel = async (
       visibility: 0 as any,
       isPrimary: i === 0,
     }));
+
+    // === 二维码识别：仅对列名含"编码"或"二维码"的图片列扫描 ===
+    if (options?.scanQrCode) {
+      const qrColumns = new Set<number>();
+      fields.forEach((f, i) => {
+        if (f.type !== FieldType.Media) return;
+        const name = f.name.toLowerCase();
+        if (name.includes('编码') || name.includes('二维码')) {
+          qrColumns.add(i);
+        }
+      });
+
+      if (qrColumns.size > 0) {
+        onProgress?.(85, '正在识别二维码...');
+        const allEntries = Array.from(imageMap.entries());
+        const qrEntries = allEntries.filter(([key]) => {
+          const col = parseInt(key.split('_')[1], 10);
+          return qrColumns.has(col);
+        });
+        let scanned = 0;
+        for (const [key, files] of qrEntries) {
+          for (const mf of files) {
+            try {
+              const qrData = await scanImageForQrCode(mf.url);
+              if (qrData) mf.qrData = qrData;
+            } catch { /* 忽略单张扫描失败 */ }
+          }
+          scanned++;
+          if (scanned % 5 === 0 || scanned === qrEntries.length) {
+            onProgress?.(85 + Math.round((scanned / qrEntries.length) * 10),
+              `正在识别二维码 ${scanned}/${qrEntries.length}`);
+          }
+        }
+        console.log(`[Excel导入] 二维码识别完成：扫描 ${qrEntries.length} 个单元格，列: ${Array.from(qrColumns).map(i => fields[i].name).join(', ')}`);
+      }
+    }
 
     // === 行创建：合并文本 + 图片数据 ===
     const timestamp = Date.now();
@@ -800,6 +875,16 @@ export const exportToExcel = async (
       }
     }
 
+    // 为每个媒体字段追加一个 QR 码列（导出图片中识别到的二维码内容）
+    for (let fi = 0; fi < fields.length; fi++) {
+      if (fields[fi].type !== FieldType.Media) continue;
+      expandedCols.push({
+        fieldIndex: fi,
+        imageIndex: -2,
+        header: `${fields[fi].name} QR`,
+      });
+    }
+
     // 2) 用展开列生成 xlsx
     const headers = expandedCols.map((col) => col.header);
     const dataRows = rows.map((row) =>
@@ -808,6 +893,14 @@ export const exportToExcel = async (
         if (col.imageIndex >= 0) {
           // 媒体列：图片以浮动方式嵌入，单元格留空
           return "";
+        }
+        if (col.imageIndex === -2) {
+          // QR 码列：提取该媒体字段中所有识别到的二维码内容
+          if (!cell?.value || !Array.isArray(cell.value)) return "";
+          const qrCodes = cell.value
+            .filter((f: MediaFile) => !!f.qrData)
+            .map((f: MediaFile) => f.qrData!);
+          return qrCodes.join(", ");
         }
         return cellToText(cell, fields[col.fieldIndex].type);
       })

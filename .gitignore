@@ -33,6 +33,10 @@ yarn-error.*
 # local env files
 .env*.local
 
+# EAS credentials (contains keystore passwords)
+credentials.json
+credentials/
+
 # typescript
 *.tsbuildinfo
 

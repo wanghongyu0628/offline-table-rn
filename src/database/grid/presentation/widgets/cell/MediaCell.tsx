@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Sharing from 'expo-sharing';
 import { CellData } from './types';
 import { MediaFile } from '@/types/database';
 
@@ -14,6 +15,21 @@ interface Props {
 export const MediaCell = React.memo<Props>(({ data }) => {
   const files: MediaFile[] = Array.isArray(data.value) ? data.value : [];
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const handleDownload = async () => {
+    if (!previewUrl) return;
+    try {
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable) {
+        await Sharing.shareAsync(previewUrl, {
+          mimeType: 'image/jpeg',
+          dialogTitle: '保存图片',
+        });
+      }
+    } catch (e) {
+      console.warn('保存失败:', e);
+    }
+  };
 
   if (files.length === 0) {
     return (
@@ -44,12 +60,17 @@ export const MediaCell = React.memo<Props>(({ data }) => {
         )}
       </View>
 
-      {/* 全屏图片预览 */}
+      {/* 全屏图片预览 + 下载 */}
       <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
         <View style={s.previewOverlay}>
-          <TouchableOpacity style={s.previewClose} onPress={() => setPreviewUrl(null)}>
-            <Ionicons name="close" size={28} color="#fff" />
-          </TouchableOpacity>
+          <View style={s.previewActions}>
+            <TouchableOpacity style={s.previewBtn} onPress={handleDownload}>
+              <Ionicons name="download-outline" size={24} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity style={s.previewBtn} onPress={() => setPreviewUrl(null)}>
+              <Ionicons name="close" size={28} color="#fff" />
+            </TouchableOpacity>
+          </View>
           {previewUrl && (
             <Image source={{ uri: previewUrl }} style={s.previewImage} resizeMode="contain" />
           )}
@@ -66,11 +87,15 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  previewClose: {
+  previewActions: {
     position: 'absolute',
     top: 50,
     right: 16,
     zIndex: 10,
+    flexDirection: 'row',
+    gap: 12,
+  },
+  previewBtn: {
     width: 44,
     height: 44,
     alignItems: 'center',

@@ -39,7 +39,14 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "允许访问相机以拍照和扫描二维码",
+          "barcodeScannerEnabled": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -11,13 +11,19 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { Field, FieldType } from '@/types/database';
 import { CellData } from '../types';
 import { SelectEditor } from '../../../detail/PropertyRow';
 import { CalendarDatePicker } from '../../../detail/PropertyRow';
 import { MediaEditor } from '../../../detail/PropertyRow';
+import { scanImageForQrCode } from '@/services/qrScanService';
+import * as Clipboard from 'expo-clipboard';
 
 interface Props {
   visible: boolean;
@@ -71,6 +77,19 @@ export const CellEditor: React.FC<Props> = ({
       <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
         <MediaEditor
           value={value}
+          onSave={(v) => { onSave(v); onClose(); }}
+          onClose={onClose}
+        />
+      </Modal>
+    );
+  }
+
+  // ===== QRCode — 二维码扫描编辑器 =====
+  if (fieldType === FieldType.QRCode) {
+    return (
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+        <QrCodeEditor
+          value={String(value || '')}
           onSave={(v) => { onSave(v); onClose(); }}
           onClose={onClose}
         />
@@ -267,3 +286,169 @@ const s = StyleSheet.create({
     paddingTop: 12,
   },
 });
+
+// ============================================================
+// QRCode 编辑器 — 拍照/相册/文件扫描二维码 + 手动编辑
+// ============================================================
+
+const QrCodeEditor: React.FC<{
+  value: string;
+  onSave: (value: string) => void;
+  onClose: () => void;
+}> = ({ value, onSave, onClose }) => {
+  const [text, setText] = useState(value);
+  const [scanning, setScanning] = useState(false);
+
+  const isUrl = /^https?:\/\//i.test(text);
+
+  const scanFromImage = async (uri: string) => {
+    setScanning(true);
+    try {
+      const result = await scanImageForQrCode(uri);
+      if (result) {
+        setText(result);
+      } else {
+        Alert.alert('提示', '未检测到二维码');
+      }
+    } catch {
+      Alert.alert('错误', '扫描失败');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleCamera = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('权限不足', '需要相机权限才能拍照');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) {
+        await scanFromImage(result.assets[0].uri);
+      }
+    } catch (e) {
+      console.warn('Camera error:', e);
+    }
+  };
+
+  const handleGallery = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('权限不足', '需要相册权限');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) {
+        await scanFromImage(result.assets[0].uri);
+      }
+    } catch (e) {
+      console.warn('Gallery error:', e);
+    }
+  };
+
+  const handleFilePicker = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: 'image/*' });
+      if (!result.canceled && result.assets[0]) {
+        await scanFromImage(result.assets[0].uri);
+      }
+    } catch (e) {
+      console.warn('File picker error:', e);
+    }
+  };
+
+  const handleSave = () => {
+    onSave(text);
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={s.overlay}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={onClose} />
+      <View style={s.sheet}>
+        <View style={s.dragHandle} />
+        <View style={s.header}>
+          <Text style={s.headerTitle}>二维码</Text>
+          <TouchableOpacity style={s.headerSaveBtn} onPress={handleSave}>
+            <Text style={s.headerSaveText}>保存</Text>
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView style={s.content} keyboardShouldPersistTaps="handled">
+          {/* 扫描按钮 */}
+          <Text style={{ fontSize: 13, color: '#666', marginBottom: 8 }}>扫描图片识别二维码</Text>
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+            <TouchableOpacity
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 10, backgroundColor: '#E8F4FD', gap: 6 }}
+              onPress={handleCamera}
+              disabled={scanning}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="camera-outline" size={18} color="#007AFF" />
+              <Text style={{ fontSize: 14, color: '#007AFF' }}>拍照</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 10, backgroundColor: '#E8F4FD', gap: 6 }}
+              onPress={handleGallery}
+              disabled={scanning}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="images-outline" size={18} color="#007AFF" />
+              <Text style={{ fontSize: 14, color: '#007AFF' }}>相册</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 10, backgroundColor: '#E8F4FD', gap: 6 }}
+              onPress={handleFilePicker}
+              disabled={scanning}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="folder-outline" size={18} color="#007AFF" />
+              <Text style={{ fontSize: 14, color: '#007AFF' }}>文件</Text>
+            </TouchableOpacity>
+          </View>
+
+          {scanning && (
+            <Text style={{ fontSize: 13, color: '#FF9800', marginBottom: 8 }}>正在扫描...</Text>
+          )}
+
+          {/* 识别结果 / 手动编辑 */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <Text style={{ fontSize: 13, color: '#666' }}>二维码内容</Text>
+            {text ? (
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} onPress={() => { Clipboard.setStringAsync(text); Alert.alert('已复制'); }}>
+                  <Ionicons name="copy-outline" size={13} color="#007AFF" />
+                  <Text style={{ fontSize: 12, color: '#007AFF' }}>复制</Text>
+                </TouchableOpacity>
+                {isUrl && (
+                  <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} onPress={() => Linking.openURL(text).catch(() => {})}>
+                    <Ionicons name="open-outline" size={13} color="#007AFF" />
+                    <Text style={{ fontSize: 12, color: '#007AFF' }}>打开</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} onPress={() => setText('')}>
+                  <Ionicons name="close-circle-outline" size={13} color="#FF3B30" />
+                  <Text style={{ fontSize: 12, color: '#FF3B30' }}>清除</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+          <TextInput
+            style={[s.textInput, { height: 80, textAlignVertical: 'top', paddingTop: 12 }]}
+            value={text}
+            onChangeText={setText}
+            placeholder="扫描或手动输入"
+            placeholderTextColor="#C7C7CC"
+            multiline
+            autoFocus={false}
+          />
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
+  );
+};

@@ -286,7 +286,7 @@ export const useGridStore = create<GridStore>((set, get) => ({
         ),
       }));
 
-      // 新 Grid 没有字段时，创建默认 3 字段 + 空行
+      // 新 Grid 没有字段时，创建默认 5 字段 + 空行
       if (fields.length === 0) {
         const field1 = await db.createField(gridId, 'Name', FieldType.RichText, true);
         const field2 = await db.createField(gridId, 'Type', FieldType.SingleSelect, false, {
@@ -297,6 +297,8 @@ export const useGridStore = create<GridStore>((set, get) => ({
           ],
         });
         const field3 = await db.createField(gridId, 'Done', FieldType.Checkbox, false);
+        const field4 = await db.createField(gridId, '媒体', FieldType.Media, false);
+        const field5 = await db.createField(gridId, '二维码', FieldType.QRCode, false);
 
         // 创建三个空行
         const newRows: Row[] = [];
@@ -305,13 +307,15 @@ export const useGridStore = create<GridStore>((set, get) => ({
           emptyCells.set(field1.id, { fieldId: field1.id, value: '' });
           emptyCells.set(field2.id, { fieldId: field2.id, value: '' });
           emptyCells.set(field3.id, { fieldId: field3.id, value: false });
+          emptyCells.set(field4.id, { fieldId: field4.id, value: [] });
+          emptyCells.set(field5.id, { fieldId: field5.id, value: '' });
           const row = await db.createRow(gridId, emptyCells);
           newRows.push(row);
         }
 
         set({
           viewName: grid.name,
-          fields: [field1, field2, field3],
+          fields: [field1, field2, field3, field4, field5],
           rows: newRows,
           isLoading: false,
         });

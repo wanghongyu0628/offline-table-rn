@@ -17,6 +17,7 @@ export enum FieldType {
   Media = 13,
   LastEditedTime = 14,
   CreatedTime = 15,
+  QRCode = 16,
 }
 
 export enum DatabaseLayout {
@@ -79,6 +80,7 @@ export interface MediaFile {
   url: string;
   name: string;
   type: "image" | "file";
+  qrData?: string; // 二维码解码内容（图片含二维码时自动填充）
 }
 
 // 封面类型 - 对应 AppFlowy RowCoverPB

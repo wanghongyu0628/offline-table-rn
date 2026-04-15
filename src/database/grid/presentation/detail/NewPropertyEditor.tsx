@@ -21,6 +21,7 @@ const FIELD_TYPE_LABELS: Record<number, string> = {
   [FieldType.Checklist]: '清单',
   [FieldType.LastEditedTime]: '最后修改时间',
   [FieldType.CreatedTime]: '创建时间',
+  [FieldType.QRCode]: '二维码',
 };
 
 const FIELD_BG_COLORS: Record<number, string> = {
@@ -35,6 +36,7 @@ const FIELD_BG_COLORS: Record<number, string> = {
   [FieldType.Checklist]: '#C2E8CE',
   [FieldType.LastEditedTime]: '#FFD6C4',
   [FieldType.CreatedTime]: '#FFD6C4',
+  [FieldType.QRCode]: '#FFF3E0',
 };
 
 // 选项颜色 - 对应 AppFlowy SelectOptionColorPB

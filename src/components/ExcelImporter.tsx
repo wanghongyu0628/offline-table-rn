@@ -47,6 +47,7 @@ export const ExcelImporter: React.FC<Props> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [action, setAction] = useState<'import' | 'export' | null>(null);
   const [progress, setProgress] = useState<ProgressInfo | null>(null);
+  const [scanQrCode, setScanQrCode] = useState(false);
 
   // 导入
   const handleImport = async () => {
@@ -99,7 +100,7 @@ export const ExcelImporter: React.FC<Props> = ({
       const { fields: importedFields, rows: importedRows } =
         await importFromExcel(file.uri, dbName, (percent, message) => {
           setProgress({ percent, message });
-        });
+        }, { scanQrCode });
 
       Alert.alert(
         '导入成功',
@@ -200,6 +201,23 @@ export const ExcelImporter: React.FC<Props> = ({
 
           {/* 操作按钮 */}
           <View className="px-5 gap-3">
+            {/* 二维码识别选项 */}
+            <TouchableOpacity
+              className="flex-row items-start py-2 gap-2"
+              onPress={() => setScanQrCode(!scanQrCode)}
+              activeOpacity={0.7}
+              disabled={isProcessing}
+            >
+              <Ionicons
+                name={scanQrCode ? 'checkbox' : 'square-outline'}
+                size={20}
+                color={scanQrCode ? '#007AFF' : '#999'}
+              />
+              <View className="flex-1">
+                <Text className="text-[14px] text-[#333]">导入时识别二维码</Text>
+                <Text className="text-[12px] text-[#999] mt-0.5">仅扫描列名含"编码"或"二维码"的图片列</Text>
+              </View>
+            </TouchableOpacity>
             <TouchableOpacity
               className="flex-row items-center justify-center py-3.5 rounded-2xl bg-[#34C759] gap-3"
               onPress={handleImport}

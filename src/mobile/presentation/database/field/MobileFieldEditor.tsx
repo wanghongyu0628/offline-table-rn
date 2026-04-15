@@ -79,6 +79,7 @@ export const MobileFieldEditor: React.FC<Props> = ({
       [FieldType.Media]: '媒体',
       [FieldType.LastEditedTime]: '最后编辑时间',
       [FieldType.CreatedTime]: '创建时间',
+      [FieldType.QRCode]: '二维码',
     };
     return names[type] || '未知';
   };

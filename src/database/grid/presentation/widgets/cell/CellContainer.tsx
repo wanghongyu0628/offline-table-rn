@@ -95,6 +95,8 @@ export const CellContainer = React.memo<Props>(({
         return <ChecklistCell data={data} onPress={onPress} />;
       case FieldType.Media:
         return <MediaCell data={data} onPress={onPress} />;
+      case FieldType.QRCode:
+        return <TextCell data={data} onPress={onPress} />;
       case FieldType.Relation:
       case FieldType.Summary:
         return <TextCell data={data} onPress={onPress} />;

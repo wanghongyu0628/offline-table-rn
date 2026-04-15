@@ -29,6 +29,7 @@ const SUPPORTED_FIELD_TYPES = [
   FieldType.Checklist,
   FieldType.LastEditedTime,
   FieldType.CreatedTime,
+  FieldType.QRCode,
 ];
 
 // 字段类型元数据
@@ -87,6 +88,11 @@ const FIELD_TYPE_META: Record<
     name: '创建时间',
     icon: 'time-outline',
     color: '#EC4899',
+  },
+  [FieldType.QRCode]: {
+    name: '二维码',
+    icon: 'qr-code-outline',
+    color: '#FF9800',
   },
 };
 

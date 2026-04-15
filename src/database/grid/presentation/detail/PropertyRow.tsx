@@ -13,6 +13,8 @@ import {
   Linking,
   Alert,
   Pressable,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -23,6 +25,9 @@ import { Field, FieldType, MediaFile, SelectOption } from '@/types/database';
 import { getFieldIcon, getFieldColor } from '../widgets/cell/fieldIcon';
 import { useGridStore } from '@/store/useGridStore';
 import { ensureMediaDir } from '@/services/storageService';
+import { scanImageForQrCode } from '@/services/qrScanService';
+import * as Clipboard from 'expo-clipboard';
+import * as Sharing from 'expo-sharing';
 
 interface Props {
   rowId: string;
@@ -57,6 +62,7 @@ export const PropertyRow = React.memo(({ rowId, field, value, onUpdate }: Props)
   const [showSelectEditor, setShowSelectEditor] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showMediaEditor, setShowMediaEditor] = useState(false);
+  const [showQrEditor, setShowQrEditor] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const textInputRef = useRef<TextInput>(null);
 
@@ -75,6 +81,8 @@ export const PropertyRow = React.memo(({ rowId, field, value, onUpdate }: Props)
       setShowDatePicker(true);
     } else if (field.type === FieldType.Media) {
       setShowMediaEditor(true);
+    } else if (field.type === FieldType.QRCode) {
+      setShowQrEditor(true);
     } else if (field.type === FieldType.URL && value) {
       const url = String(value);
       if (url.startsWith('http')) {
@@ -162,18 +170,48 @@ export const PropertyRow = React.memo(({ rowId, field, value, onUpdate }: Props)
               </View>
             )}
           </CellContainer>
-          {/* 全屏图片预览 */}
+          {/* 全屏图片预览 + 下载 */}
           <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
             <View className="flex-1 bg-black justify-center items-center">
-              <TouchableOpacity className="absolute top-[50px] right-4 z-10 w-11 h-11 items-center justify-center" onPress={() => setPreviewUrl(null)}>
-                <Ionicons name="close" size={28} color="#fff" />
-              </TouchableOpacity>
+              <View className="absolute top-[50px] right-4 z-10 flex-row gap-3">
+                <TouchableOpacity className="w-11 h-11 items-center justify-center" onPress={async () => {
+                  if (!previewUrl) return;
+                  try {
+                    const isAvailable = await Sharing.isAvailableAsync();
+                    if (isAvailable) await Sharing.shareAsync(previewUrl, { mimeType: 'image/jpeg', dialogTitle: '保存图片' });
+                  } catch (e) { console.warn('保存失败:', e); }
+                }}>
+                  <Ionicons name="download-outline" size={24} color="#fff" />
+                </TouchableOpacity>
+                <TouchableOpacity className="w-11 h-11 items-center justify-center" onPress={() => setPreviewUrl(null)}>
+                  <Ionicons name="close" size={28} color="#fff" />
+                </TouchableOpacity>
+              </View>
               {previewUrl && (
                 <Image source={{ uri: previewUrl }} className="w-full h-full" resizeMode="contain" />
               )}
             </View>
           </Modal>
         </>
+      );
+    }
+
+    // QRCode - 二维码类型，存储解码文本，点击可打开 URL 或编辑
+    if (field.type === FieldType.QRCode) {
+      return (
+        <CellContainer onPress={handleValuePress} showChevron={!value}>
+          {value ? (
+            <Text
+              className={`text-[15px] numberOfLines={1}`}
+              style={{ color: /^https?:\/\//i.test(String(value)) ? '#007AFF' : '#333' }}
+              numberOfLines={2}
+            >
+              {String(value)}
+            </Text>
+          ) : (
+            <Text className="text-[15px] text-[#BDBDBD]">扫描二维码</Text>
+          )}
+        </CellContainer>
       );
     }
 
@@ -248,6 +286,11 @@ export const PropertyRow = React.memo(({ rowId, field, value, onUpdate }: Props)
       {/* Media 编辑器 */}
       <Modal visible={showMediaEditor} transparent animationType="slide" onRequestClose={() => setShowMediaEditor(false)}>
         <MediaEditor value={value} onSave={(v: any) => onUpdate(rowId, field.id, v)} onClose={() => setShowMediaEditor(false)} />
+      </Modal>
+
+      {/* QRCode 编辑器 */}
+      <Modal visible={showQrEditor} transparent animationType="slide" onRequestClose={() => setShowQrEditor(false)}>
+        <QrCodeRowEditor value={String(value || '')} onSave={(v: string) => { onUpdate(rowId, field.id, v); setShowQrEditor(false); }} onClose={() => setShowQrEditor(false)} />
       </Modal>
     </>
   );
@@ -469,7 +512,7 @@ export const OptionMoreEditor: React.FC<{
 
 // ============================================================
 // Media 编辑器 - 对应 AppFlowy MobileFileUploadMenu + MobileMediaCellEditor
-// 支持：拍照 + 相册 + 文件系统 + 网络URL + 文件列表管理
+// 支持：拍照 + 相册 + 文件系统 + 网络URL + 图片二维码自动识别
 // ============================================================
 
 export const MediaEditor: React.FC<{
@@ -478,15 +521,30 @@ export const MediaEditor: React.FC<{
   onClose: () => void;
 }> = ({ value, onSave, onClose }) => {
   const files: MediaFile[] = Array.isArray(value) ? value : [];
-  const [urlInput, setUrlInput] = useState('');
-  const [tab, setTab] = useState<'upload' | 'network'>('upload');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  // 保存图片到本地（通过系统分享面板）
+  const handleDownload = async () => {
+    if (!previewUrl) return;
+    try {
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable) {
+        await Sharing.shareAsync(previewUrl, {
+          mimeType: 'image/jpeg',
+          dialogTitle: '保存图片',
+        });
+      }
+    } catch (e) {
+      console.warn('保存失败:', e);
+    }
+  };
 
   // 判断是否为图片 URL
   const isImageUrl = (url: string) =>
     /\.(jpg|jpeg|png|gif|webp|bmp|svg)(\?.*)?$/i.test(url);
 
   // 添加文件到列表（本地图片自动压缩 + 持久化到统一媒体目录）
-  const addFile = async (url: string, name: string) => {
+  const addFile = async (url: string, name: string, qrData?: string) => {
     let finalUrl = url;
     const isImage = isImageUrl(url) || /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(name);
     const isLocal = url.startsWith('file://') || url.startsWith('content://');
@@ -498,7 +556,6 @@ export const MediaEditor: React.FC<{
           [{ resize: { width: 1200 } }],
           { compress: 0.7, format: SaveFormat.JPEG },
         );
-        // 确保 manipulateAsync 返回有效 URI
         if (result?.uri) {
           finalUrl = result.uri;
         }
@@ -506,12 +563,11 @@ export const MediaEditor: React.FC<{
         console.warn('图片压缩失败，使用原图:', e);
       }
     }
-    // 最终安全检查：确保 URL 非空
     if (!finalUrl) {
       console.warn('addFile: URL 为空，跳过');
       return;
     }
-    // 本地文件 → 持久化到统一媒体目录（避免 temp URI 被系统清理）
+    // 本地文件 → 持久化到统一媒体目录
     if (isLocal) {
       try {
         const dbName = useGridStore.getState().viewName || 'default';
@@ -526,7 +582,6 @@ export const MediaEditor: React.FC<{
         finalUrl = destFile.uri;
       } catch (e) {
         console.warn('持久化媒体文件失败，使用临时 URI:', e);
-        // 降级：继续使用 temp URI
       }
     }
     const newFile: MediaFile = {
@@ -534,16 +589,33 @@ export const MediaEditor: React.FC<{
       url: finalUrl,
       name,
       type: isImage ? 'image' : 'file',
+      ...(qrData ? { qrData } : {}),
     };
     onSave([...files, newFile]);
+    return newFile;
+  };
+
+  // 添加图片后静默扫描二维码 → 检测到则更新该文件的 qrData
+  const addFileWithQrScan = async (url: string, name: string) => {
+    const newFile = await addFile(url, name);
+    if (!newFile) return;
+    const isImage = isImageUrl(url) || /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(name);
+    if (!isImage) return;
+
+    // 异步扫描，不阻塞 UI
+    // 注意：files 是闭包捕获的旧值（addFile 已将 newFile 加入 store），
+    // 所以不能靠 files.map() 更新，必须显式包含 newFile
+    scanImageForQrCode(newFile.url || url).then((qrData) => {
+      if (!qrData) return;
+      onSave([...files, { ...newFile, qrData }]);
+    }).catch(() => {});
   };
 
   const removeFile = (id: string) => {
     onSave(files.filter((f) => f.id !== id));
   };
 
-  // 拍照 - 对应 AppFlowy ImagePicker().pickMultiImage() 之外的相机功能
-  // 在 AppFlowy 基础上新增
+  // 拍照
   const handleCamera = async () => {
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -557,14 +629,14 @@ export const MediaEditor: React.FC<{
       });
       if (!result.canceled && result.assets[0]) {
         const asset = result.assets[0];
-        await addFile(asset.uri, `拍照_${new Date().toLocaleTimeString()}.jpg`);
+        await addFileWithQrScan(asset.uri, `拍照_${new Date().toLocaleTimeString()}.jpg`);
       }
     } catch (e) {
       console.warn('Camera error:', e);
     }
   };
 
-  // 从相册选择 - 对应 AppFlowy _uploadFileFromGallery (ImagePicker.pickMultiImage)
+  // 从相册选择
   const handleGallery = async () => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -580,7 +652,7 @@ export const MediaEditor: React.FC<{
       if (!result.canceled) {
         for (const asset of result.assets) {
           const name = asset.fileName || asset.uri.split('/').pop() || 'image.jpg';
-          await addFile(asset.uri, name);
+          await addFileWithQrScan(asset.uri, name);
         }
       }
     } catch (e) {
@@ -588,7 +660,7 @@ export const MediaEditor: React.FC<{
     }
   };
 
-  // 从文件系统选择 - 对应 AppFlowy _uploadFile (FilePickerService.pickFiles)
+  // 从文件系统选择
   const handleFilePicker = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -597,7 +669,7 @@ export const MediaEditor: React.FC<{
       });
       if (!result.canceled && result.assets) {
         for (const asset of result.assets) {
-          await addFile(asset.uri, asset.name);
+          await addFileWithQrScan(asset.uri, asset.name);
         }
       }
     } catch (e) {
@@ -605,19 +677,18 @@ export const MediaEditor: React.FC<{
     }
   };
 
-  // 网络URL添加 - 对应 AppFlowy _FileUploadNetwork
-  const handleAddUrl = async () => {
-    const url = urlInput.trim();
-    if (!url) return;
-    // URL 验证 - 对应 AppFlowy checkUrlValidity
-    const urlRegex = /^https?:\/\/(www\.)?[a-zA-Z0-9\-\.]+\.[a-zA-Z]{2,}(\/[^\s]*)?$/;
-    if (!urlRegex.test(url)) {
-      Alert.alert('无效链接', '请输入有效的 HTTP/HTTPS 链接');
-      return;
-    }
-    const name = url.split('/').pop() || url.split('/').filter(Boolean).pop() || 'file';
-    await addFile(url, name);
-    setUrlInput('');
+  // 查看二维码内容 → 复制或打开链接
+  const handleViewQr = (qrData: string) => {
+    const isUrl = /^https?:\/\//i.test(qrData);
+    Alert.alert(
+      '二维码内容',
+      qrData.length > 200 ? qrData.substring(0, 200) + '...' : qrData,
+      [
+        { text: '复制', onPress: () => Clipboard.setStringAsync(qrData) },
+        ...(isUrl ? [{ text: '打开链接', onPress: () => Linking.openURL(qrData).catch(() => {}) }] : []),
+        { text: '关闭', style: 'cancel' as const },
+      ],
+    );
   };
 
   return (
@@ -625,8 +696,6 @@ export const MediaEditor: React.FC<{
       <TouchableOpacity className="flex-1" activeOpacity={1} onPress={onClose} />
       <View className="bg-white rounded-t-3xl" style={{ height: 460 }}>
         <View className="w-9 h-1 bg-[#c0c0c0] rounded-full self-center mt-2 mb-3" />
-
-        {/* 标题栏 - 对应 AppFlowy MobileMediaCellEditor header */}
         <View className="px-5 pb-3 border-b border-[#e0e0e0] flex-row items-center justify-between">
           <Text className="text-[17px] font-semibold text-[#333]">媒体</Text>
           <TouchableOpacity className="p-1" onPress={onClose}>
@@ -634,92 +703,33 @@ export const MediaEditor: React.FC<{
           </TouchableOpacity>
         </View>
 
-        {/* Tab 切换 - 对应 AppFlowy MobileFileUploadMenu tabs */}
-        <View className="flex-row bg-[#f5f5f5] mx-5 mt-3 rounded-lg p-1">
-          <TouchableOpacity
-            className={`flex-1 py-2 rounded-md items-center ${tab === 'upload' ? 'bg-white shadow-sm' : ''}`}
-            onPress={() => setTab('upload')}
-          >
-            <Text className={`text-[14px] ${tab === 'upload' ? 'text-[#333] font-medium' : 'text-[#999]'}`}>
-              上传
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            className={`flex-1 py-2 rounded-md items-center ${tab === 'network' ? 'bg-white shadow-sm' : ''}`}
-            onPress={() => setTab('network')}
-          >
-            <Text className={`text-[14px] ${tab === 'network' ? 'text-[#333] font-medium' : 'text-[#999]'}`}>
-              网络链接
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 上传 Tab - 对应 AppFlowy _FileUploadLocal */}
-        {tab === 'upload' && (
-          <View className="px-5 py-4 border-b border-[#f0f0f0]">
-            {/* 相册按钮 - 对应 AppFlowy Gallery */}
+        <ScrollView className="flex-1 px-5 py-3" keyboardShouldPersistTaps="handled">
+          {/* 上传按钮 — 横排布局，与 QR 编辑器风格一致 */}
+          <View className="flex-row gap-2.5 mb-4">
             <TouchableOpacity
-              className="flex-row items-center py-3 gap-3 border-b border-[#f0f0f0]"
-              onPress={handleGallery}
-              activeOpacity={0.7}
+              className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-[#E8F4FD] gap-1.5"
+              onPress={handleCamera} activeOpacity={0.7}
             >
-              <View className="w-9 h-9 rounded-lg bg-[#E8F4FD] items-center justify-center">
-                <Ionicons name="images-outline" size={20} color="#007AFF" />
-              </View>
-              <Text className="text-[15px] text-[#333]">从相册选择</Text>
+              <Ionicons name="camera-outline" size={18} color="#007AFF" />
+              <Text className="text-[14px] text-[#007AFF]">拍照</Text>
             </TouchableOpacity>
-
-            {/* 文件系统按钮 - 对应 AppFlowy Browse */}
             <TouchableOpacity
-              className="flex-row items-center py-3 gap-3 border-b border-[#f0f0f0]"
-              onPress={handleFilePicker}
-              activeOpacity={0.7}
+              className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-[#E8F4FD] gap-1.5"
+              onPress={handleGallery} activeOpacity={0.7}
             >
-              <View className="w-9 h-9 rounded-lg bg-[#E8F4FD] items-center justify-center">
-                <Ionicons name="folder-outline" size={20} color="#007AFF" />
-              </View>
-              <Text className="text-[15px] text-[#333]">浏览文件</Text>
+              <Ionicons name="images-outline" size={18} color="#007AFF" />
+              <Text className="text-[14px] text-[#007AFF]">相册</Text>
             </TouchableOpacity>
-
-            {/* 拍照按钮 - 在 AppFlowy 基础上新增 */}
             <TouchableOpacity
-              className="flex-row items-center py-3 gap-3"
-              onPress={handleCamera}
-              activeOpacity={0.7}
+              className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-[#E8F4FD] gap-1.5"
+              onPress={handleFilePicker} activeOpacity={0.7}
             >
-              <View className="w-9 h-9 rounded-lg bg-[#E8F4FD] items-center justify-center">
-                <Ionicons name="camera-outline" size={20} color="#007AFF" />
-              </View>
-              <Text className="text-[15px] text-[#333]">拍照</Text>
+              <Ionicons name="folder-outline" size={18} color="#007AFF" />
+              <Text className="text-[14px] text-[#007AFF]">文件</Text>
             </TouchableOpacity>
           </View>
-        )}
 
-        {/* 网络 Tab - 对应 AppFlowy _FileUploadNetwork */}
-        {tab === 'network' && (
-          <View className="px-5 py-4 border-b border-[#f0f0f0]">
-            <TextInput
-              className="border border-[#e0e0e0] rounded-lg px-3 py-2.5 text-[14px] mb-3"
-              value={urlInput}
-              onChangeText={setUrlInput}
-              placeholder="https://example.com/image.jpg"
-              placeholderTextColor="#BDBDBD"
-              autoCapitalize="none"
-              keyboardType="url"
-              returnKeyType="done"
-              onSubmitEditing={handleAddUrl}
-            />
-            <TouchableOpacity
-              className="py-2.5 rounded-lg bg-[#007AFF] items-center"
-              onPress={handleAddUrl}
-            >
-              <Text className="text-[14px] text-white font-medium">嵌入链接</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* 已有文件列表 - 对应 AppFlowy MobileMediaCellEditor file list */}
-        <ScrollView className="flex-1 px-5 py-2" keyboardShouldPersistTaps="handled">
+          {/* 已有文件列表 */}
           {files.length === 0 && (
             <View className="py-6 items-center">
               <Ionicons name="images-outline" size={36} color="#D0D0D0" />
@@ -727,26 +737,195 @@ export const MediaEditor: React.FC<{
             </View>
           )}
           {files.map((file) => (
-            <View key={file.id} className="flex-row items-center py-2.5 border-b border-[#f0f0f0]">
-              {/* 缩略图 */}
+            <TouchableOpacity
+              key={file.id}
+              className="flex-row items-center py-2.5 border-b border-[#f0f0f0]"
+              activeOpacity={file.type === 'image' ? 0.7 : 1}
+              onPress={file.type === 'image' && file.url ? () => setPreviewUrl(file.url) : undefined}
+            >
               <View className="w-[40px] h-[40px] rounded-lg overflow-hidden bg-[#f0f0f0] items-center justify-center mr-3">
-                {file.type === 'image' ? (
+                {file.type === 'image' && file.url ? (
                   <Image source={{ uri: file.url }} className="w-full h-full" resizeMode="cover" />
                 ) : (
                   <Ionicons name="document-outline" size={20} color="#999" />
                 )}
               </View>
-              {/* 文件名 */}
-              <Text className="flex-1 text-[14px] text-[#333]" numberOfLines={1}>{file.name}</Text>
-              {/* 删除 */}
+              <View className="flex-1 mr-2">
+                <Text className="text-[14px] text-[#333]" numberOfLines={1}>{file.name}</Text>
+                {file.qrData && (
+                  <TouchableOpacity onPress={() => handleViewQr(file.qrData!)} activeOpacity={0.6}>
+                    <Text className="text-[12px] text-[#FF9800]" numberOfLines={1}>
+                      QR: {file.qrData.length > 40 ? file.qrData.substring(0, 40) + '...' : file.qrData}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
               <TouchableOpacity className="p-2" onPress={() => removeFile(file.id)}>
                 <Ionicons name="close-circle" size={20} color="#999" />
               </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           ))}
         </ScrollView>
       </View>
+
+      {/* 图片预览 + 下载 */}
+      <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
+        <View className="flex-1 bg-black justify-center items-center">
+          <View className="absolute top-[50px] right-4 z-10 flex-row gap-3">
+            <TouchableOpacity className="w-11 h-11 items-center justify-center" onPress={handleDownload}>
+              <Ionicons name="download-outline" size={24} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity className="w-11 h-11 items-center justify-center" onPress={() => setPreviewUrl(null)}>
+              <Ionicons name="close" size={28} color="#fff" />
+            </TouchableOpacity>
+          </View>
+          {previewUrl && (
+            <Image source={{ uri: previewUrl }} className="w-full h-full" resizeMode="contain" />
+          )}
+        </View>
+      </Modal>
     </View>
+  );
+};
+
+// ============================================================
+// QRCode 行详情编辑器 — 拍照/相册/文件扫描 + 手动编辑
+// ============================================================
+
+export const QrCodeRowEditor: React.FC<{
+  value: string;
+  onSave: (value: string) => void;
+  onClose: () => void;
+}> = ({ value, onSave, onClose }) => {
+  const [text, setText] = useState(value);
+  const [scanning, setScanning] = useState(false);
+
+  const isUrl = /^https?:\/\//i.test(text);
+
+  const scanFromImage = async (uri: string) => {
+    setScanning(true);
+    try {
+      const result = await scanImageForQrCode(uri);
+      if (result) {
+        setText(result);
+      } else {
+        Alert.alert('提示', '未检测到二维码');
+      }
+    } catch {
+      Alert.alert('错误', '扫描失败');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleCamera = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') { Alert.alert('权限不足', '需要相机权限'); return; }
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) await scanFromImage(result.assets[0].uri);
+    } catch (e) { console.warn('Camera error:', e); }
+  };
+
+  const handleGallery = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') { Alert.alert('权限不足', '需要相册权限'); return; }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (!result.canceled && result.assets[0]) await scanFromImage(result.assets[0].uri);
+    } catch (e) { console.warn('Gallery error:', e); }
+  };
+
+  const handleFilePicker = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: 'image/*' });
+      if (!result.canceled && result.assets[0]) await scanFromImage(result.assets[0].uri);
+    } catch (e) { console.warn('File picker error:', e); }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      className="flex-1 justify-end"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <TouchableOpacity className="flex-1 absolute top-0 left-0 right-0 bottom-0 bg-black/30" activeOpacity={1} onPress={onClose} />
+      <View className="bg-white rounded-t-3xl" style={{ maxHeight: 420 }}>
+        <View className="w-9 h-1 bg-[#c0c0c0] rounded-full self-center mt-2 mb-3" />
+        <View className="px-5 pb-3 border-b border-[#e0e0e0] flex-row items-center justify-between">
+          <Text className="text-[17px] font-semibold text-[#333]">二维码</Text>
+          <View className="flex-row gap-3">
+            <TouchableOpacity className="p-1" onPress={() => onSave(text)}>
+              <Text className="text-[16px] text-[#007AFF] font-medium">保存</Text>
+            </TouchableOpacity>
+            <TouchableOpacity className="p-1" onPress={onClose}>
+              <Ionicons name="close" size={22} color="#999" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <ScrollView className="max-h-[340px] px-5 py-3" keyboardShouldPersistTaps="handled">
+          {/* 扫描按钮 */}
+          <Text className="text-[13px] text-[#666] mb-2">扫描图片识别二维码</Text>
+          <View className="flex-row gap-2.5 mb-4">
+            <TouchableOpacity
+              className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-[#E8F4FD] gap-1.5"
+              onPress={handleCamera} disabled={scanning} activeOpacity={0.7}
+            >
+              <Ionicons name="camera-outline" size={18} color="#007AFF" />
+              <Text className="text-[14px] text-[#007AFF]">拍照</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-[#E8F4FD] gap-1.5"
+              onPress={handleGallery} disabled={scanning} activeOpacity={0.7}
+            >
+              <Ionicons name="images-outline" size={18} color="#007AFF" />
+              <Text className="text-[14px] text-[#007AFF]">相册</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              className="flex-1 flex-row items-center justify-center py-3 rounded-xl bg-[#E8F4FD] gap-1.5"
+              onPress={handleFilePicker} disabled={scanning} activeOpacity={0.7}
+            >
+              <Ionicons name="folder-outline" size={18} color="#007AFF" />
+              <Text className="text-[14px] text-[#007AFF]">文件</Text>
+            </TouchableOpacity>
+          </View>
+
+          {scanning && <Text className="text-[13px] text-[#FF9800] mb-2">正在扫描...</Text>}
+
+          {/* 编辑区 */}
+          <View className="flex-row items-center justify-between mb-2">
+            <Text className="text-[13px] text-[#666]">二维码内容</Text>
+            {text ? (
+              <View className="flex-row gap-3">
+                <TouchableOpacity className="flex-row items-center gap-1" onPress={() => { Clipboard.setStringAsync(text); Alert.alert('已复制'); }}>
+                  <Ionicons name="copy-outline" size={13} color="#007AFF" />
+                  <Text className="text-[12px] text-[#007AFF]">复制</Text>
+                </TouchableOpacity>
+                {isUrl && (
+                  <TouchableOpacity className="flex-row items-center gap-1" onPress={() => Linking.openURL(text).catch(() => {})}>
+                    <Ionicons name="open-outline" size={13} color="#007AFF" />
+                    <Text className="text-[12px] text-[#007AFF]">打开</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity className="flex-row items-center gap-1" onPress={() => setText('')}>
+                  <Ionicons name="close-circle-outline" size={13} color="#FF3B30" />
+                  <Text className="text-[12px] text-[#FF3B30]">清除</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+          <TextInput
+            className="border border-[#e0e0e0] rounded-xl px-3 py-2.5 text-[15px] text-[#333] mb-2"
+            style={{ minHeight: 80, textAlignVertical: 'top' }}
+            value={text}
+            onChangeText={setText}
+            placeholder="扫描或手动输入"
+            placeholderTextColor="#C7C7CC"
+            multiline
+          />
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
   );
 };
 
