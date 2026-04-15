@@ -1,5 +1,6 @@
 package expo.modules.zipextractor
 
+import android.os.Environment
 import android.util.Base64
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -22,6 +23,20 @@ class ZipExtractorModule : Module() {
     Function("getExternalFilesDir") {
       val dir = appContext.reactContext?.getExternalFilesDir(null)
       dir?.absolutePath ?: ""
+    }
+
+    // 获取公共目录（用户在文件管理器中可见）
+    // type: "pictures" → /storage/emulated/0/Pictures/
+    //       "download" → /storage/emulated/0/Download/
+    //       "documents" → /storage/emulated/0/Documents/
+    Function("getExternalPublicDir") { type: String ->
+      val dirType = when (type) {
+        "pictures" -> Environment.DIRECTORY_PICTURES
+        "download" -> Environment.DIRECTORY_DOWNLOADS
+        "documents" -> Environment.DIRECTORY_DOCUMENTS
+        else -> Environment.DIRECTORY_PICTURES
+      }
+      Environment.getExternalStoragePublicDirectory(dirType)?.absolutePath ?: ""
     }
 
     // 将 base64 数据写入外部存储文件

@@ -4,6 +4,7 @@ const { requireNativeModule } = require('expo-modules-core') as { requireNativeM
 
 type ZipExtractorType = {
   getExternalFilesDir(): string;
+  getExternalPublicDir(type: string): string;
   saveBase64ToFile(base64: string, destPath: string): Promise<string>;
   copyFileToExternal(srcUri: string, destPath: string): Promise<string>;
   deleteDir(dirPath: string): Promise<boolean>;
@@ -32,6 +33,12 @@ export const ZipExtractor = {
   getExternalFilesDir(): string {
     if (!NativeModule) return '';
     return NativeModule.getExternalFilesDir();
+  },
+
+  /** 获取公共目录路径（用户在文件管理器中可见）*/
+  getExternalPublicDir(type: 'pictures' | 'download' | 'documents' = 'pictures'): string {
+    if (!NativeModule) return '';
+    return NativeModule.getExternalPublicDir(type);
   },
 
   /** 将 base64 数据保存到外部存储文件，返回 file:// URI */

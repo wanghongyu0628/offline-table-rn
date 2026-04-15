@@ -2,20 +2,24 @@
 import { File, Directory as FsDir, Paths } from 'expo-file-system';
 import { getDatabase } from './databaseService';
 
-// ============================================================
-// 统一媒体目录：Paths.document/media/{dbName}/
-// expo-file-system Next Gen API 仅允许写入内部路径
-// ============================================================
+const APP_MEDIA_FOLDER = 'OfflineTableRn';
 
 /** 获取指定数据库的媒体存储目录（不创建） */
 export const getMediaDir = (dbName: string): FsDir => {
   const safeName = dbName.replace(/[\\/:*?"<>|]/g, '_').trim() || 'default';
-  return new FsDir(Paths.document, 'media', safeName);
+  return new FsDir(Paths.document, APP_MEDIA_FOLDER, safeName);
 };
 
 /** 确保媒体目录存在并返回 */
 export const ensureMediaDir = (dbName: string): FsDir => {
   const dir = getMediaDir(dbName);
+  if (!dir.exists) dir.create({ intermediates: true });
+  return dir;
+};
+
+/** 获取导入临时目录 */
+export const getImportTempDir = (): FsDir => {
+  const dir = new FsDir(Paths.document, APP_MEDIA_FOLDER, 'import_temp');
   if (!dir.exists) dir.create({ intermediates: true });
   return dir;
 };

@@ -6,7 +6,7 @@ import { File as FsFile, Directory as FsDir, Paths } from "expo-file-system";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { ZipExtractor } from "../../modules/expo-zip-extractor/src";
-import { ensureMediaDir } from "./storageService";
+import { ensureMediaDir, getImportTempDir } from "./storageService";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 
 // 待嵌入的图片信息
@@ -144,6 +144,41 @@ const parseSheetData = async (
 };
 
 // 从解压目录解析图片锚点 → ImageMap
+// 从 worksheet rels 扫描所有 drawing 引用（大文件路径）
+const findDrawingsFromSheetRels = async (extractDir: FsFile | FsDir): Promise<string[]> => {
+  const drawings: string[] = [];
+  const relsDir = new FsFile(extractDir, "xl/worksheets/_rels");
+  try {
+    const dir = relsDir as any;
+    if (typeof dir.list !== 'function') return drawings;
+    const relsFiles = dir.list().filter((n: string) => n.endsWith('.xml.rels'));
+    for (const relsName of relsFiles) {
+      const relsFile = new FsFile(relsDir, relsName);
+      if (!relsFile.exists) continue;
+      const xml = await relsFile.text();
+      const match = xml.match(
+        /Target="([^"]*drawing[^"]*\.xml)"/i,
+      );
+      if (match) {
+        // Target 通常是相对于 worksheet 目录的路径，如 "../drawings/drawing1.xml"
+        let target = match[1].replace(/\\/g, '/');
+        if (target.startsWith('../')) {
+          target = 'xl/' + target.replace('../', '');
+        }
+        const fileName = target.split('/').pop() || target;
+        if (!drawings.includes(fileName)) {
+          drawings.push(fileName);
+        }
+      }
+    }
+  } catch {}
+  return drawings.sort((a, b) => {
+    const na = parseInt(a.replace(/\D/g, ''), 10);
+    const nb = parseInt(b.replace(/\D/g, ''), 10);
+    return na - nb;
+  });
+};
+
 const parseExtractedImages = async (
   extractDir: FsFile | FsDir,
   dbName: string,
@@ -153,113 +188,258 @@ const parseExtractedImages = async (
   const imageMap: ImageMap = new Map();
   const timestamp = Date.now();
 
-  // 1) 查找 drawing 文件
-  const drawingFile = new FsFile(extractDir, "xl/drawings/drawing1.xml");
-  if (!drawingFile.exists) return imageMap;
-
-  const drawingXml = await drawingFile.text();
-  const anchors = parseDrawingXml(drawingXml);
-  if (anchors.length === 0) return imageMap;
-
-  // 2) 解析 drawing 关系
-  const relsFile = new FsFile(extractDir, "xl/drawings/_rels/drawing1.xml.rels");
-  if (!relsFile.exists) return imageMap;
-
-  const relsXml = await relsFile.text();
-  const rels = parseDrawingRels(relsXml);
-
-  // rId → 文件名（如 "image1.png"）
-  const rIdToName = new Map<string, string>();
-  for (const rel of rels) {
-    const name = rel.target.split("/").pop() || rel.target;
-    rIdToName.set(rel.rId, name);
+  // 1) 扫描所有 drawing 文件（drawing1.xml, drawing2.xml, ...）
+  const drawingsDir = new FsDir(extractDir as FsDir, "xl/drawings");
+  console.log('[Excel导入] 大文件图片提取: drawingsDir.exists =', drawingsDir.exists);
+  let drawingFiles: string[] = [];
+  try {
+    if (drawingsDir.exists) {
+      drawingFiles = drawingsDir.list()
+        .filter((n: string) => /^drawing\d+\.xml$/i.test(n))
+        .sort((a: string, b: string) => {
+          const na = parseInt(a.replace(/\D/g, ''), 10);
+          const nb = parseInt(b.replace(/\D/g, ''), 10);
+          return na - nb;
+        });
+    }
+  } catch (e) { console.warn('[Excel导入] 扫描 drawings 目录失败:', e); }
+  console.log('[Excel导入] 扫描到 drawing 文件:', drawingFiles);
+  // 兜底：至少尝试 drawing1.xml
+  if (drawingFiles.length === 0) {
+    const fallback = new FsFile(new FsFile(extractDir, "xl/drawings"), "drawing1.xml");
+    if (fallback.exists) drawingFiles = ["drawing1.xml"];
+  }
+  if (drawingFiles.length === 0) {
+    // 尝试通过 worksheet rels 查找 drawing 引用
+    drawingFiles = await findDrawingsFromSheetRels(extractDir);
   }
 
-  // 3) 逐个复制图片到统一媒体目录
-  const srcMediaDir = new FsFile(extractDir, "xl/media");
-  if (!srcMediaDir.exists) return imageMap;
-
-  const destMediaDir = ensureMediaDir(dbName);
-  const validAnchors = anchors.filter((a) => a.row !== 0);
-
+  // 2) 逐个 drawing 文件提取浮动图片
+  const srcMediaDir = new FsDir(extractDir as FsDir, "xl/media");
   let imgIdx = 0;
-  for (const anchor of validAnchors) {
-    const imgName = rIdToName.get(anchor.rId);
-    if (!imgName) continue;
 
-    const srcFile = new FsFile(srcMediaDir, imgName);
-    if (!srcFile.exists) continue;
+  for (const drawingName of drawingFiles) {
+    const drawingFile = new FsFile(extractDir, `xl/drawings/${drawingName}`);
+    if (!drawingFile.exists) continue;
 
-    const ext = imgName.split(".").pop() || "png";
-    const destName = `import_${timestamp}_${imgIdx}.${ext}`;
+    const drawingXml = await drawingFile.text();
+    const anchors = parseDrawingXml(drawingXml);
+    if (anchors.length === 0) continue;
 
-    // 压缩并保存到统一媒体目录
-    const uri = await compressAndSaveToMedia(srcFile.uri, dbName, destName);
-    if (!uri) continue;
+    // 解析对应的 rels 文件
+    const relsName = `${drawingName}.rels`;
+    const relsFile = new FsFile(extractDir, `xl/drawings/_rels/${relsName}`);
+    if (!relsFile.exists) continue;
 
-    const key = `${anchor.row}_${anchor.col}`;
-    const mf: MediaFile = {
-      id: `media_${timestamp}_${imgIdx}`,
-      url: uri,
-      name: imgName,
-      type: "image",
-    };
-    const existing = imageMap.get(key) || [];
-    existing.push(mf);
-    imageMap.set(key, existing);
-    imgIdx++;
+    const relsXml = await relsFile.text();
+    const rels = parseDrawingRels(relsXml);
 
-    onProgress?.(Math.min(90, Math.round((imgIdx / validAnchors.length) * 40 + 40)), `正在压缩图片 ${imgIdx}/${validAnchors.length}`);
+    // rId → 文件名（如 "image1.png"）
+    const rIdToName = new Map<string, string>();
+    for (const rel of rels) {
+      const name = rel.target.split("/").pop() || rel.target;
+      rIdToName.set(rel.rId, name);
+    }
+
+    const validAnchors = anchors.filter((a) => a.row !== 0);
+
+    for (const anchor of validAnchors) {
+      const imgName = rIdToName.get(anchor.rId);
+      if (!imgName) continue;
+
+      const srcFile = new FsFile(extractDir, `xl/media/${imgName}`);
+      if (!srcFile.exists) continue;
+
+      const ext = imgName.split(".").pop() || "png";
+      const destName = `import_${timestamp}_${imgIdx}.${ext}`;
+
+      const uri = await compressAndSaveToMedia(srcFile.uri, dbName, destName);
+      if (!uri) continue;
+
+      const key = `${anchor.row}_${anchor.col}`;
+      const mf: MediaFile = {
+        id: `media_${timestamp}_${imgIdx}`,
+        url: uri,
+        name: imgName,
+        type: "image",
+      };
+      const existing = imageMap.get(key) || [];
+      existing.push(mf);
+      imageMap.set(key, existing);
+      imgIdx++;
+
+      onProgress?.(Math.min(90, Math.round((imgIdx / Math.max(1, validAnchors.length)) * 40 + 40)),
+        `正在压缩图片 ${imgIdx}`);
+    }
   }
 
-  // DISPIMG 兜底：drawing 未提取到图片时，从 xl/media/ 按公式 ID 匹配
+  // 路径 B：单元格内图片 (xl/cellImages.xml) — Excel 365 "放置在单元格中"
+  if (imageMap.size === 0) {
+    try {
+      const cellImagesFile = new FsFile(extractDir, "xl/cellImages.xml");
+      if (cellImagesFile.exists) {
+        const cellImagesXml = await cellImagesFile.text();
+        const cellAnchors = parseDrawingXml(cellImagesXml);
+
+        if (cellAnchors.length > 0) {
+          const cellRelsFile = new FsFile(extractDir, "xl/_rels/cellImages.xml.rels");
+          if (cellRelsFile.exists) {
+            const cellRelsXml = await cellRelsFile.text();
+            const cellRels = parseDrawingRels(cellRelsXml);
+
+            const rIdToName = new Map<string, string>();
+            for (const rel of cellRels) {
+              const name = rel.target.split("/").pop() || rel.target;
+              rIdToName.set(rel.rId, name);
+            }
+
+            // 从 worksheet XML 中找到含 cellImage 引用的单元格位置
+            const imageCellPositions = await parseWorksheetForImageCellsFS(extractDir);
+
+            for (let i = 0; i < cellAnchors.length; i++) {
+              const anchor = cellAnchors[i];
+              const imgName = rIdToName.get(anchor.rId);
+              if (!imgName) continue;
+
+              const cellPos = imageCellPositions[i];
+              if (!cellPos || cellPos.row === 0) continue;
+
+              const srcFile = new FsFile(extractDir, `xl/media/${imgName}`);
+              if (!srcFile.exists) continue;
+
+              const ext = imgName.split(".").pop() || "png";
+              const destName = `import_${timestamp}_c${imgIdx}.${ext}`;
+              const uri = await compressAndSaveToMedia(srcFile.uri, dbName, destName);
+              if (!uri) continue;
+
+              const key = `${cellPos.row}_${cellPos.col}`;
+              const mf: MediaFile = {
+                id: `media_${timestamp}_c${imgIdx}`,
+                url: uri,
+                name: imgName,
+                type: "image",
+              };
+              const existing = imageMap.get(key) || [];
+              existing.push(mf);
+              imageMap.set(key, existing);
+              imgIdx++;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[Excel导入] 大文件 cellImages 提取失败:', e);
+    }
+  }
+
+  // 路径 C：DISPIMG 图片提取
   if (imageMap.size === 0 && dispImgCells && dispImgCells.length > 0) {
     try {
-      const srcMediaDir = new FsDir(extractDir as FsDir, "xl/media");
-      let mediaNames: string[] = [];
-      try {
-        if (typeof (srcMediaDir as any).list === 'function') {
-          mediaNames = (srcMediaDir as any).list()
-            .filter((n: string) => /\.(png|jpg|jpeg|gif|bmp|tiff?|emf|wmf)$/i.test(n))
-            .sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }));
+      // 优先：通过 WPS cellimages.xml 权威映射（imgId → rId → 图片文件名）
+      let imgIdToFileName = new Map<string, string>();
+      const ciFile = new FsFile(extractDir, "xl/cellimages.xml");
+      const ciFileAlt = new FsFile(extractDir, "xl/cellImages.xml");
+      const ciFileToUse = ciFile.exists ? ciFile : (ciFileAlt.exists ? ciFileAlt : null);
+      if (ciFileToUse) {
+        const ciXml = await ciFileToUse.text();
+        const idToRid = parseWpsCellImages(ciXml);
+        if (idToRid.size > 0) {
+          // 查找 rels 文件（大小写兼容）
+          const ciRels = new FsFile(extractDir, "xl/_rels/cellimages.xml.rels");
+          const ciRelsAlt = new FsFile(extractDir, "xl/_rels/cellImages.xml.rels");
+          const ciRelsToUse = ciRels.exists ? ciRels : (ciRelsAlt.exists ? ciRelsAlt : null);
+          if (ciRelsToUse) {
+            const relsXml = await ciRelsToUse.text();
+            const rels = parseDrawingRels(relsXml);
+            const rIdToName = new Map<string, string>();
+            for (const rel of rels) {
+              rIdToName.set(rel.rId, rel.target.split("/").pop() || rel.target);
+            }
+            // 组合：imgId → fileName
+            for (const [imgId, rId] of idToRid) {
+              const fname = rIdToName.get(rId);
+              if (fname) imgIdToFileName.set(imgId, fname);
+            }
+          }
         }
-      } catch {}
+        console.log(`[Excel导入] DISPIMG cellimages.xml 映射: ${imgIdToFileName.size}/${dispImgCells.length}`);
+      }
 
-      if (mediaNames.length > 0) {
-        const idMap = matchImagesById(mediaNames, dispImgCells);
-        const usedFileNames = new Set(Array.from(idMap.values()));
-        const unusedFiles = mediaNames.filter(f => !usedFileNames.has(f));
-        let unusedIdx = 0;
-        const timestamp = Date.now();
+      const timestamp = Date.now();
+      let imgIdx = 0;
 
-        for (let i = 0; i < dispImgCells.length; i++) {
-          const { row, col } = dispImgCells[i];
-          const fileName = idMap.get(i) || unusedFiles[unusedIdx++];
-          if (!fileName) continue;
+      for (let i = 0; i < dispImgCells.length; i++) {
+        const { row, col, imgId } = dispImgCells[i];
+        // 优先用 cellimages.xml 映射的文件名
+        const fileName = imgIdToFileName.get(imgId);
+        if (!fileName) continue;
 
-          const srcFile = new FsFile(srcMediaDir, fileName);
-          if (!srcFile.exists) continue;
+        const srcFile = new FsFile(extractDir, `xl/media/${fileName}`);
+        if (!srcFile.exists) continue;
 
-          const ext = fileName.split(".").pop() || "png";
-          const destName = `import_${timestamp}_di${i}.${ext}`;
-          const uri = await compressAndSaveToMedia(srcFile.uri, dbName, destName);
-          if (!uri) continue;
+        const ext = fileName.split(".").pop() || "png";
+        const destName = `import_${timestamp}_di${imgIdx}.${ext}`;
+        const uri = await compressAndSaveToMedia(srcFile.uri, dbName, destName);
+        if (!uri) continue;
 
-          const key = `${row}_${col}`;
-          const mf: MediaFile = {
-            id: `media_${timestamp}_di${i}`,
-            url: uri,
-            name: fileName,
-            type: "image",
-          };
-          const existing = imageMap.get(key) || [];
-          existing.push(mf);
-          imageMap.set(key, existing);
+        const key = `${row}_${col}`;
+        const mf: MediaFile = {
+          id: `media_${timestamp}_di${imgIdx}`,
+          url: uri,
+          name: fileName,
+          type: "image",
+        };
+        const existing = imageMap.get(key) || [];
+        existing.push(mf);
+        imageMap.set(key, existing);
+        imgIdx++;
 
-          onProgress?.(Math.min(90, Math.round((i / dispImgCells.length) * 40 + 40)),
-            `正在提取图片 ${i + 1}/${dispImgCells.length}`);
+        onProgress?.(Math.min(90, Math.round((imgIdx / dispImgCells.length) * 40 + 40)),
+          `正在提取图片 ${imgIdx}/${dispImgCells.length}`);
+      }
+
+      // 兜底：cellimages.xml 未覆盖的，走文件名匹配
+      if (imgIdx === 0 && dispImgCells.length > 0) {
+        const srcMediaDir = new FsDir(extractDir as FsDir, "xl/media");
+        let mediaNames: string[] = [];
+        try {
+          if (srcMediaDir.exists) {
+            mediaNames = srcMediaDir.list()
+              .filter((n: string) => /\.(png|jpg|jpeg|gif|bmp|tiff?|emf|wmf)$/i.test(n))
+              .sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }));
+          }
+        } catch {}
+        if (mediaNames.length > 0) {
+          const idMap = matchImagesById(mediaNames, dispImgCells);
+          const usedFileNames = new Set(Array.from(idMap.values()));
+          const unusedFiles = mediaNames.filter(f => !usedFileNames.has(f));
+          let unusedIdx = 0;
+          for (let i = 0; i < dispImgCells.length; i++) {
+            const { row, col } = dispImgCells[i];
+            const fn = idMap.get(i) || unusedFiles[unusedIdx++];
+            if (!fn) continue;
+            const srcFile = new FsFile(extractDir, `xl/media/${fn}`);
+            if (!srcFile.exists) continue;
+            const ext = fn.split(".").pop() || "png";
+            const destName = `import_${timestamp}_di${imgIdx}.${ext}`;
+            const uri = await compressAndSaveToMedia(srcFile.uri, dbName, destName);
+            if (!uri) continue;
+            const key = `${row}_${col}`;
+            const mf: MediaFile = {
+              id: `media_${timestamp}_di${imgIdx}`,
+              url: uri,
+              name: fn,
+              type: "image",
+            };
+            const existing = imageMap.get(key) || [];
+            existing.push(mf);
+            imageMap.set(key, existing);
+            imgIdx++;
+          }
+          console.log(`[Excel导入] DISPIMG 文件名兜底(大文件)：匹配 ${imageMap.size} 张图片`);
         }
-        console.log(`[Excel导入] DISPIMG 兜底(大文件)：匹配 ${imageMap.size} 张图片`);
+      } else {
+        console.log(`[Excel导入] DISPIMG cellimages(大文件)：提取 ${imageMap.size} 张图片`);
       }
     } catch (e) {
       console.warn('[Excel导入] DISPIMG 大文件图片提取失败:', e);
@@ -354,8 +534,9 @@ const importFromLargeExcel = async (
   dbName: string,
   onProgress?: (percent: number, message: string) => void,
 ): Promise<{ fields: Field[]; rows: Row[] }> => {
-  // 1) Native 流式解压到临时目录
-  const extractDir = new FsDir(Paths.cache, `xlsx_extract_${Date.now()}`);
+  // 1) Native 流式解压到外部存储临时目录（用户可见）
+  const tempRoot = getImportTempDir();
+  const extractDir = new FsDir(tempRoot, `xlsx_extract_${Date.now()}`);
   extractDir.create({ intermediates: true, overwrite: true });
 
   try {
@@ -923,6 +1104,7 @@ const compressAndSaveToMedia = async (
       const srcFile = new FsFile(sourceUri);
       const data = await srcFile.base64();
       destFile.write(data, { encoding: 'base64' });
+      saveToSystemAlbum(destFile.uri).catch(() => {});
       return destFile.uri;
     } catch {
       return null;
@@ -1106,48 +1288,100 @@ const extractImagesFromXlsx = async (
       }
     }
 
-    // === 路径 C：DISPIMG 单元格图片兜底 ===
+    // === 路径 C：DISPIMG 单元格图片 ===
     if (imageMap.size === 0 && dispImgCells && dispImgCells.length > 0) {
-      const allZipFiles = Object.keys(zip.files);
-      const mediaFiles = allZipFiles
-        .filter((f) => f.startsWith("xl/media/") && !zip.files[f].dir)
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      // 优先：通过 WPS cellimages.xml 权威映射
+      let imgIdToFileName = new Map<string, string>();
+      const ciFile = zip.file("xl/cellimages.xml") || zip.file("xl/cellImages.xml");
+      if (ciFile) {
+        const ciXml = await ciFile.async("string");
+        const idToRid = parseWpsCellImages(ciXml);
+        if (idToRid.size > 0) {
+          const ciRels = zip.file("xl/_rels/cellimages.xml.rels") || zip.file("xl/_rels/cellImages.xml.rels");
+          if (ciRels) {
+            const relsXml = await ciRels.async("string");
+            const rels = parseDrawingRels(relsXml);
+            const rIdToName = new Map<string, string>();
+            for (const rel of rels) {
+              rIdToName.set(rel.rId, rel.target.split("/").pop() || rel.target);
+            }
+            for (const [imgId, rId] of idToRid) {
+              const fname = rIdToName.get(rId);
+              if (fname) imgIdToFileName.set(imgId, fname);
+            }
+          }
+        }
+        console.log(`[Excel导入] DISPIMG cellimages.xml 映射: ${imgIdToFileName.size}/${dispImgCells.length}`);
+      }
 
-      if (mediaFiles.length > 0) {
-        // 用 DISPIMG 公式 ID 智能匹配 xl/media/ 文件名
-        const fileNames = mediaFiles.map(f => f.replace("xl/media/", ""));
-        const idMap = matchImagesById(fileNames, dispImgCells);
-        const usedFileNames = new Set(Array.from(idMap.values()));
-        const unusedFiles = fileNames.filter(f => !usedFileNames.has(f));
-        let unusedIdx = 0;
-        const timestamp = Date.now();
+      const timestamp = Date.now();
+      let imgIdx = 0;
 
+      // 使用 cellimages.xml 映射
+      if (imgIdToFileName.size > 0) {
         for (let i = 0; i < dispImgCells.length; i++) {
-          const { row, col } = dispImgCells[i];
-          const matchedName = idMap.get(i) || unusedFiles[unusedIdx++];
-          if (!matchedName) continue;
-
-          const zipPath = `xl/media/${matchedName}`;
-          const ext = matchedName.split(".").pop() || "png";
-          const safeName = `import_${timestamp}_di${i}.${ext}`;
+          const { row, col, imgId } = dispImgCells[i];
+          const fileName = imgIdToFileName.get(imgId);
+          if (!fileName) continue;
+          const zipPath = `xl/media/${fileName}`;
+          const ext = fileName.split(".").pop() || "png";
+          const safeName = `import_${timestamp}_di${imgIdx}.${ext}`;
           const uri = await saveImageToFileSystem(zip, zipPath, safeName, dbName);
           if (!uri) continue;
-
           const key = `${row}_${col}`;
           const mediaFile: MediaFile = {
-            id: `media_${timestamp}_di${i}`,
+            id: `media_${timestamp}_di${imgIdx}`,
             url: uri,
-            name: matchedName,
+            name: fileName,
             type: "image",
           };
           const existing = imageMap.get(key) || [];
           existing.push(mediaFile);
           imageMap.set(key, existing);
-
-          onProgress?.(Math.min(90, Math.round((i / dispImgCells.length) * 40 + 40)),
-            `正在提取图片 ${i + 1}/${dispImgCells.length}`);
+          imgIdx++;
+          onProgress?.(Math.min(90, Math.round((imgIdx / dispImgCells.length) * 40 + 40)),
+            `正在提取图片 ${imgIdx}/${dispImgCells.length}`);
         }
-        console.log(`[Excel导入] DISPIMG 兜底：匹配 ${imageMap.size} 张图片到 ${dispImgCells.length} 个单元格`);
+        console.log(`[Excel导入] DISPIMG cellimages：提取 ${imageMap.size} 张图片`);
+      }
+
+      // 兜底：无 cellimages.xml 或映射不完整时，走文件名匹配
+      if (imgIdx === 0) {
+        const allZipFiles = Object.keys(zip.files);
+        const mediaFiles = allZipFiles
+          .filter((f) => f.startsWith("xl/media/") && !zip.files[f].dir)
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+        if (mediaFiles.length > 0) {
+          const fileNames = mediaFiles.map(f => f.replace("xl/media/", ""));
+          const idMap = matchImagesById(fileNames, dispImgCells);
+          const usedFileNames = new Set(Array.from(idMap.values()));
+          const unusedFiles = fileNames.filter(f => !usedFileNames.has(f));
+          let unusedIdx = 0;
+
+          for (let i = 0; i < dispImgCells.length; i++) {
+            const { row, col } = dispImgCells[i];
+            const matchedName = idMap.get(i) || unusedFiles[unusedIdx++];
+            if (!matchedName) continue;
+            const zipPath = `xl/media/${matchedName}`;
+            const ext = matchedName.split(".").pop() || "png";
+            const safeName = `import_${timestamp}_di${imgIdx}.${ext}`;
+            const uri = await saveImageToFileSystem(zip, zipPath, safeName, dbName);
+            if (!uri) continue;
+            const key = `${row}_${col}`;
+            const mediaFile: MediaFile = {
+              id: `media_${timestamp}_di${imgIdx}`,
+              url: uri,
+              name: matchedName,
+              type: "image",
+            };
+            const existing = imageMap.get(key) || [];
+            existing.push(mediaFile);
+            imageMap.set(key, existing);
+            imgIdx++;
+          }
+          console.log(`[Excel导入] DISPIMG 文件名兜底：匹配 ${imageMap.size} 张图片`);
+        }
       }
     } else if (imageMap.size === 0) {
       const allZipFiles = Object.keys(zip.files);
@@ -1165,6 +1399,32 @@ const extractImagesFromXlsx = async (
   }
 
   return imageMap;
+};
+
+// 从 worksheet XML 文件中提取含 cellImage 引用的单元格位置（大文件路径，基于文件系统）
+const parseWorksheetForImageCellsFS = async (
+  extractDir: FsFile | FsDir,
+): Promise<Array<{ row: number; col: number }>> => {
+  const positions: Array<{ row: number; col: number }> = [];
+  const sheetFile = new FsFile(extractDir, "xl/worksheets/sheet1.xml");
+  if (!sheetFile.exists) return positions;
+
+  const xml = await sheetFile.text();
+  const cellRegex = /<c\s+r="([A-Z]+)(\d+)"[^>]*>([\s\S]*?)<\/c>/g;
+  let match: RegExpExecArray | null;
+  while ((match = cellRegex.exec(xml)) !== null) {
+    const colLetters = match[1];
+    const rowNum = parseInt(match[2], 10);
+    const cellContent = match[3];
+
+    if (cellContent.includes("cellImage") || cellContent.includes("CellImage")) {
+      positions.push({
+        col: colLetterToIndex(colLetters),
+        row: rowNum - 1,
+      });
+    }
+  }
+  return positions;
 };
 
 // 从 worksheet XML 中提取含 cellImage 引用的单元格位置
@@ -1202,6 +1462,23 @@ const parseWorksheetForImageCells = async (
 // ============================================================
 // 工具函数
 // ============================================================
+
+// 解析 WPS cellimages.xml — 提取 imgId → rId 映射
+// 格式：<etc:cellImage><xdr:pic>...<xdr:cNvPr name="ID_xxx"/>...<a:blip r:embed="rIdN"/>...</etc:cellImage>
+const parseWpsCellImages = (xml: string): Map<string, string> => {
+  const idToRid = new Map<string, string>();
+  const blockRegex = /<etc:cellImage>([\s\S]*?)<\/etc:cellImage>/g;
+  let blockMatch: RegExpExecArray | null;
+  while ((blockMatch = blockRegex.exec(xml)) !== null) {
+    const block = blockMatch[1];
+    const nameMatch = block.match(/<xdr:cNvPr[^>]+name="([^"]+)"/);
+    const rIdMatch = block.match(/<a:blip[^>]+r:embed="([^"]+)"/);
+    if (nameMatch && rIdMatch) {
+      idToRid.set(nameMatch[1], rIdMatch[1]);
+    }
+  }
+  return idToRid;
+};
 
 // 清理 Excel 特殊公式（=DISPIMG 等单元格内图片公式）
 const isDispImg = (v: string) => /^=DISPIMG\s*\(/i.test(v);
