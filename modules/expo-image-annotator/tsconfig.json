@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "paths": {
+      "expo-modules-core": ["../../node_modules/expo/node_modules/expo-modules-core/src"]
+    }
+  },
+  "include": ["src/**/*"]
+}

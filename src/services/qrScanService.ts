@@ -1,6 +1,19 @@
-// 二维码扫描服务 — ML Kit (Android) / Vision Framework (iOS)，ZXing 兜底
+// 二维码扫描服务 — 优先使用自建 ExpoQrScanner（不压缩原图），第三方库兜底
+import { QrScanner } from '../../modules/expo-qr-scanner/src';
 import ImageCodeScanner, { BarcodeFormat } from 'react-native-image-code-scanner';
 import { Camera } from 'expo-camera';
+
+/** 二维码扫描结果（含位置信息） */
+export interface QrScanResult {
+  content: string;
+  /** 像素坐标（基于原图尺寸），原生模块未返回时为 undefined */
+  boundingBox?: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  };
+}
 
 /** 将 file:// URI 转为 native 层可用的原始路径 */
 const toNativePath = (uri: string): string => {
@@ -12,22 +25,59 @@ const toNativePath = (uri: string): string => {
 export const scanImageForQrCode = async (
   imageUri: string,
 ): Promise<string | null> => {
-  // ML Kit / Vision Framework（自动预处理，识别率高）
+  const results = await scanImageForAllQrCodes(imageUri);
+  return results[0]?.content ?? null;
+};
+
+/** 扫描单张图片中的所有二维码，返回完整结果列表（含坐标） */
+export const scanImageForAllQrCodes = async (
+  imageUri: string,
+): Promise<QrScanResult[]> => {
+  // 1. 优先使用自建 ExpoQrScanner — 不压缩原图，多变体合并，识别率最高
+  if (QrScanner.isAvailable) {
+    try {
+      const results = await QrScanner.scanImage(imageUri);
+      console.log('[QR扫描] ExpoQrScanner 结果数:', results.length);
+      if (results.length > 0) {
+        return results.filter((r) => !!r.content).map((r) => ({
+          content: r.content,
+          boundingBox: r.boundingBox,
+        }));
+      }
+    } catch (e) {
+      console.warn('[QR扫描] ExpoQrScanner 失败:', e);
+    }
+  }
+
+  // 2. 第三方 ImageCodeScanner 兜底
   try {
     const results = await ImageCodeScanner.scan({
       path: toNativePath(imageUri),
       formats: [BarcodeFormat.QR_CODE],
     });
-    if (results?.[0]?.content) return results[0].content;
-  } catch {
-    // ML Kit 不可用时降级
+    console.log('[QR扫描] ImageCodeScanner 结果数:', results?.length);
+    if (results && results.length > 0) {
+      return results
+        .filter((r) => !!r.content)
+        .map((r) => ({
+          content: r.content,
+          boundingBox: r.boundingBox,
+        }));
+    }
+  } catch (e) {
+    console.warn('[QR扫描] ImageCodeScanner 失败:', e);
   }
 
-  // ZXing 兜底
+  // 3. ZXing 兜底 — 无坐标信息
   try {
     const results = await Camera.scanFromURLAsync(imageUri, ['qr']);
-    return results?.[0]?.data ?? null;
-  } catch {
-    return null;
+    console.log('[QR扫描] ZXing 结果数:', results?.length);
+    if (results && results.length > 0) {
+      return results.map((r: { data: string }) => ({ content: r.data }));
+    }
+  } catch (e) {
+    console.warn('[QR扫描] ZXing 失败:', e);
   }
+
+  return [];
 };

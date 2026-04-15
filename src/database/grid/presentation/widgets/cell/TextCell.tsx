@@ -2,7 +2,7 @@
 // 支持：显示态（Text）+ 行内编辑态（TextInput）
 // 仅选中态 + 文本类字段时切换为 TextInput，避免大量输入框实例
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, Pressable, TextInput, View, Keyboard } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { FieldType } from '@/types/database';
 import { CellData } from './types';
 
@@ -97,10 +97,7 @@ export const TextCell = React.memo<Props>(({
 
   // ---- 显示态 ----
   return (
-    <Pressable
-      onPress={onPress || onSelect}
-      style={{ paddingHorizontal: 12, paddingVertical: 9, justifyContent: 'center', height: 46 }}
-    >
+    <View style={{ paddingHorizontal: 12, paddingVertical: 9, justifyContent: 'center', height: 46 }}>
       <Text
         className={isPrimary ? "text-[15px] text-[#333] font-semibold" : "text-[15px] text-[#333]"}
         numberOfLines={1}
@@ -108,6 +105,6 @@ export const TextCell = React.memo<Props>(({
       >
         {value || ''}
       </Text>
-    </Pressable>
+    </View>
   );
 });

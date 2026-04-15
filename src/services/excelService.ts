@@ -1,7 +1,7 @@
 // Excel 导入导出服务 — JSZip + OOXML 实现图片嵌入
 // 大文件（>100MB）：native ZIP 解压 + 手动 OOXML 解析，避免 OOM
 // 小文件（≤100MB）：全量 base64 + JSZip，保持兼容性
-import { Cell, Field, FieldType, MediaFile, Row } from "@/types/database";
+import { Cell, Field, FieldType, FieldVisibility, MediaFile, Row } from "@/types/database";
 import { File as FsFile, Directory as FsDir, Paths } from "expo-file-system";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
@@ -153,6 +153,31 @@ const parseSheetData = async (
     rows.push(rowData);
   }
   return rows;
+};
+
+// 从 sheet1.xml 中提取隐藏列索引集合
+// OOXML 格式：<cols><col min="3" max="3" hidden="1" .../></cols>
+const parseHiddenColumns = async (
+  extractDir: FsFile | FsDir,
+): Promise<Set<number>> => {
+  const hidden = new Set<number>();
+  const sheetFile = new FsFile(extractDir, "xl/worksheets/sheet1.xml");
+  if (!sheetFile.exists) return hidden;
+  const xml = await sheetFile.text();
+  const colsMatch = xml.match(/<cols>([\s\S]*?)<\/cols>/);
+  if (!colsMatch) return hidden;
+  const colRegex = /<col[^>]*\bhidden="(?:1|true)"[^>]*\/?>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = colRegex.exec(colsMatch[1])) !== null) {
+    const minMatch = m[0].match(/min="(\d+)"/);
+    const maxMatch = m[0].match(/max="(\d+)"/);
+    if (minMatch && maxMatch) {
+      const min = parseInt(minMatch[1], 10);
+      const max = parseInt(maxMatch[1], 10);
+      for (let c = min; c <= max; c++) hidden.add(c - 1); // OOXML 列号 1-based → 0-based
+    }
+  }
+  return hidden;
 };
 
 // 从解压目录解析图片锚点 → ImageMap
@@ -591,6 +616,10 @@ const importFromLargeExcel = async (
     // 4) 检测日期列
     const dateColumns = detectDateColumns(headers, bodyRows);
 
+    // 4.5) 检测隐藏列
+    const hiddenColumns = await parseHiddenColumns(extractDir);
+    console.log('[Excel导入-大文件] 隐藏列:', Array.from(hiddenColumns));
+
     // 5) 构建 Field[]
     const ts = Date.now();
     const fields: Field[] = headers.map((h, i) => ({
@@ -601,7 +630,9 @@ const importFromLargeExcel = async (
         : dateColumns.has(i)
           ? FieldType.DateTime
           : FieldType.RichText,
-      visibility: 0 as any,
+      visibility: hiddenColumns.has(i)
+        ? FieldVisibility.AlwaysHidden
+        : FieldVisibility.AlwaysShown,
       isPrimary: i === 0,
     }));
 
@@ -772,6 +803,34 @@ export const importFromExcel = async (
     // === 检测日期列 ===
     const dateColumns = detectDateColumns(headers, dataRows);
 
+    // === 检测隐藏列（从 ZIP 中直接解析 sheet1.xml 的 <cols>，xlsx 库不保证返回 hidden）===
+    const hiddenColumns = new Set<number>();
+    try {
+      const zipBin = base64ToUint8Array(fileData);
+      const zip = await JSZip.loadAsync(zipBin);
+      const sheetXmlFile = zip.file("xl/worksheets/sheet1.xml");
+      if (sheetXmlFile) {
+        const sheetXml = await sheetXmlFile.async("string");
+        const colsMatch = sheetXml.match(/<cols>([\s\S]*?)<\/cols>/);
+        if (colsMatch) {
+          const colRegex = /<col[^>]*\bhidden="(?:1|true)"[^>]*\/?>/gi;
+          let m: RegExpExecArray | null;
+          while ((m = colRegex.exec(colsMatch[1])) !== null) {
+            const minMatch = m[0].match(/min="(\d+)"/);
+            const maxMatch = m[0].match(/max="(\d+)"/);
+            if (minMatch && maxMatch) {
+              const min = parseInt(minMatch[1], 10);
+              const max = parseInt(maxMatch[1], 10);
+              for (let c = min; c <= max; c++) hiddenColumns.add(c - 1);
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[Excel导入] 检测隐藏列失败:', e);
+    }
+    console.log('[Excel导入] 隐藏列:', Array.from(hiddenColumns));
+
     // === 字段创建：图片 → Media，日期 → DateTime，其余 → RichText ===
     const fields: Field[] = headers.map((h, i) => ({
       id: `field_${Date.now()}_${i}`,
@@ -781,7 +840,9 @@ export const importFromExcel = async (
         : dateColumns.has(i)
           ? FieldType.DateTime
           : FieldType.RichText,
-      visibility: 0 as any,
+      visibility: hiddenColumns.has(i)
+        ? FieldVisibility.AlwaysHidden
+        : FieldVisibility.AlwaysShown,
       isPrimary: i === 0,
     }));
 

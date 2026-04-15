@@ -58,10 +58,19 @@ const MobileGridRow: React.FC<Props> = ({
     [rowId]
   );
 
-  // 行内编辑结束（取消选中）
-  const handleInlineDone = useCallback(() => {
-    useGridStore.getState().setSelectedCell(null);
-  }, []);
+  // 行内编辑结束 — 延迟取消选中，让新单元格的 onPress 先执行
+  // onBlur 比 onPress 先触发，直接清 selectedCell 会导致中间态渲染丢失触摸
+  const handleInlineDone = useCallback(
+    (fieldId: string) => {
+      setTimeout(() => {
+        const current = useGridStore.getState().selectedCell;
+        if (current?.rowId === rowId && current?.fieldId === fieldId) {
+          useGridStore.getState().setSelectedCell(null);
+        }
+      }, 100);
+    },
+    [rowId]
+  );
 
   if (!row) return null;
 
@@ -95,7 +104,7 @@ const MobileGridRow: React.FC<Props> = ({
             isSelected={isSelected}
             isEditing={canInlineEdit}
             onInlineSave={(value) => handleInlineSave(field.id, value)}
-            onInlineDone={handleInlineDone}
+            onInlineDone={() => handleInlineDone(field.id)}
           />
         );
       })}

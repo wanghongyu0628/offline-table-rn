@@ -7,6 +7,12 @@
     "icon": "./assets/images/icon.png",
     "scheme": "offlinetablern",
     "userInterfaceStyle": "automatic",
+    "updates": {
+      "url": "https://u.expo.dev/cffe95ea-efc1-467b-be5f-baa161830a44"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.wanghongyu.offlinetablern"

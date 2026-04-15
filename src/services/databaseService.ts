@@ -194,7 +194,7 @@ export const createField = async (
   name: string,
   type: FieldType,
   isPrimary: boolean = false,
-  extra?: Partial<Pick<Field, 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime'>>,
+  extra?: Partial<Pick<Field, 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime' | 'visibility'>>,
   existingId?: string
 ): Promise<Field> => {
   const db = await getDatabase();
@@ -211,7 +211,7 @@ export const createField = async (
     `INSERT INTO fields (id, grid_id, name, type, is_primary, visibility, created_at, field_order, options, number_format, date_format, time_format, include_time)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      id, gridId, name, type, isPrimary ? 1 : 0, FieldVisibility.AlwaysShown,
+      id, gridId, name, type, isPrimary ? 1 : 0, extra?.visibility ?? FieldVisibility.AlwaysShown,
       now, order,
       extra?.options ? JSON.stringify(extra.options) : null,
       extra?.numberFormat || null,
@@ -225,7 +225,7 @@ export const createField = async (
     id,
     name,
     type,
-    visibility: FieldVisibility.AlwaysShown,
+    visibility: extra?.visibility ?? FieldVisibility.AlwaysShown,
     isPrimary,
     ...extra,
   };
@@ -565,6 +565,7 @@ export const importGridDataInTransaction = async (
           dateFormat: field.dateFormat,
           timeFormat: field.timeFormat,
           includeTime: field.includeTime,
+          visibility: field.visibility,
         }
       );
       fieldIdMap.set(field.id, created.id);

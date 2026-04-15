@@ -1,0 +1,7 @@
+{
+  "platforms": ["android"],
+  "name": "expo-image-annotator",
+  "android": {
+    "modules": ["expo.modules.imageannotator.ImageAnnotatorModule"]
+  }
+}

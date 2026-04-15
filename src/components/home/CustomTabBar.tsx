@@ -1,5 +1,5 @@
 // 底部导航栏 — AppFlowy 风格
-// 3 个 Tab (Home/Search/Favorites) + 中间浮出创建按钮
+// 3 个 Tab (Home/Search/Tools) + 中间浮出创建按钮
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,7 +14,7 @@ interface TabInfo {
 const TABS: TabInfo[] = [
   { name: 'home', icon: 'home-outline', iconActive: 'home', label: '首页' },
   { name: 'search', icon: 'search-outline', iconActive: 'search', label: '搜索' },
-  { name: 'favorites', icon: 'heart-outline', iconActive: 'heart', label: '收藏' },
+  { name: 'tools', icon: 'construct-outline', iconActive: 'construct', label: '工具' },
 ];
 
 interface Props {
@@ -41,7 +41,7 @@ export const CustomTabBar: React.FC<Props> = ({ activeTab, onTabPress, onCreateP
         <Ionicons name="add" size={28} color="#fff" />
       </TouchableOpacity>
 
-      {/* 右侧两个 Tab: Search + Favorites */}
+      {/* 右侧两个 Tab: Search + Tools */}
       <TouchableOpacity style={s.tabItem} onPress={() => onTabPress('search')} activeOpacity={0.7}>
         <Ionicons
           name={activeTab === 'search' ? 'search' : 'search-outline'}
@@ -51,13 +51,13 @@ export const CustomTabBar: React.FC<Props> = ({ activeTab, onTabPress, onCreateP
         <Text style={[s.tabLabel, activeTab === 'search' && s.tabLabelActive]}>搜索</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={s.tabItem} onPress={() => onTabPress('favorites')} activeOpacity={0.7}>
+      <TouchableOpacity style={s.tabItem} onPress={() => onTabPress('tools')} activeOpacity={0.7}>
         <Ionicons
-          name={activeTab === 'favorites' ? 'heart' : 'heart-outline'}
+          name={activeTab === 'tools' ? 'construct' : 'construct-outline'}
           size={24}
-          color={activeTab === 'favorites' ? '#007AFF' : '#999'}
+          color={activeTab === 'tools' ? '#007AFF' : '#999'}
         />
-        <Text style={[s.tabLabel, activeTab === 'favorites' && s.tabLabelActive]}>收藏</Text>
+        <Text style={[s.tabLabel, activeTab === 'tools' && s.tabLabelActive]}>工具</Text>
       </TouchableOpacity>
     </View>
   );

@@ -1,0 +1,1396 @@
+diff --git a/node_modules/react-native-image-code-scanner/android/.classpath b/node_modules/react-native-image-code-scanner/android/.classpath
+new file mode 100644
+index 0000000..bbe97e5
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/.classpath
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<classpath>
++	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-17/"/>
++	<classpathentry kind="con" path="org.eclipse.buildship.core.gradleclasspathcontainer"/>
++	<classpathentry kind="output" path="bin/default"/>
++</classpath>
+diff --git a/node_modules/react-native-image-code-scanner/android/.project b/node_modules/react-native-image-code-scanner/android/.project
+new file mode 100644
+index 0000000..b355418
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/.project
+@@ -0,0 +1,34 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<projectDescription>
++	<name>react-native-image-code-scanner</name>
++	<comment>Project react-native-image-code-scanner created by Buildship.</comment>
++	<projects>
++	</projects>
++	<buildSpec>
++		<buildCommand>
++			<name>org.eclipse.jdt.core.javabuilder</name>
++			<arguments>
++			</arguments>
++		</buildCommand>
++		<buildCommand>
++			<name>org.eclipse.buildship.core.gradleprojectbuilder</name>
++			<arguments>
++			</arguments>
++		</buildCommand>
++	</buildSpec>
++	<natures>
++		<nature>org.eclipse.jdt.core.javanature</nature>
++		<nature>org.eclipse.buildship.core.gradleprojectnature</nature>
++	</natures>
++	<filteredResources>
++		<filter>
++			<id>1776261361615</id>
++			<name></name>
++			<type>30</type>
++			<matcher>
++				<id>org.eclipse.core.resources.regexFilterMatcher</id>
++				<arguments>node_modules|\.git|__CREATED_BY_JAVA_LANGUAGE_SERVER__</arguments>
++			</matcher>
++		</filter>
++	</filteredResources>
++</projectDescription>
+diff --git a/node_modules/react-native-image-code-scanner/android/.settings/org.eclipse.buildship.core.prefs b/node_modules/react-native-image-code-scanner/android/.settings/org.eclipse.buildship.core.prefs
+new file mode 100644
+index 0000000..1675490
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/.settings/org.eclipse.buildship.core.prefs
+@@ -0,0 +1,2 @@
++connection.project.dir=../../../android
++eclipse.preferences.version=1
+diff --git a/node_modules/react-native-image-code-scanner/android/.settings/org.eclipse.jdt.core.prefs b/node_modules/react-native-image-code-scanner/android/.settings/org.eclipse.jdt.core.prefs
+new file mode 100644
+index 0000000..626e0e1
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/.settings/org.eclipse.jdt.core.prefs
+@@ -0,0 +1,4 @@
++eclipse.preferences.version=1
++org.eclipse.jdt.core.compiler.codegen.targetPlatform=17
++org.eclipse.jdt.core.compiler.compliance=17
++org.eclipse.jdt.core.compiler.source=17
+diff --git a/node_modules/react-native-image-code-scanner/android/build/.transforms/0bb33ed3b512e6d45c58120d22f58368/results.bin b/node_modules/react-native-image-code-scanner/android/build/.transforms/0bb33ed3b512e6d45c58120d22f58368/results.bin
+new file mode 100644
+index 0000000..0d259dd
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/.transforms/0bb33ed3b512e6d45c58120d22f58368/results.bin
+@@ -0,0 +1 @@
++o/classes
+diff --git a/node_modules/react-native-image-code-scanner/android/build/.transforms/0bb33ed3b512e6d45c58120d22f58368/transformed/classes/classes_dex/classes.dex b/node_modules/react-native-image-code-scanner/android/build/.transforms/0bb33ed3b512e6d45c58120d22f58368/transformed/classes/classes_dex/classes.dex
+new file mode 100644
+index 0000000..98c0277
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/.transforms/0bb33ed3b512e6d45c58120d22f58368/transformed/classes/classes_dex/classes.dex differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/.transforms/29ae070daa662273324ce5106d6fb3d4/results.bin b/node_modules/react-native-image-code-scanner/android/build/.transforms/29ae070daa662273324ce5106d6fb3d4/results.bin
+new file mode 100644
+index 0000000..0d259dd
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/.transforms/29ae070daa662273324ce5106d6fb3d4/results.bin
+@@ -0,0 +1 @@
++o/classes
+diff --git a/node_modules/react-native-image-code-scanner/android/build/.transforms/29ae070daa662273324ce5106d6fb3d4/transformed/classes/classes_dex/classes.dex b/node_modules/react-native-image-code-scanner/android/build/.transforms/29ae070daa662273324ce5106d6fb3d4/transformed/classes/classes_dex/classes.dex
+new file mode 100644
+index 0000000..98c0277
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/.transforms/29ae070daa662273324ce5106d6fb3d4/transformed/classes/classes_dex/classes.dex differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/.transforms/f7dac6893bacf57c1287dad22693295d/results.bin b/node_modules/react-native-image-code-scanner/android/build/.transforms/f7dac6893bacf57c1287dad22693295d/results.bin
+new file mode 100644
+index 0000000..0d259dd
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/.transforms/f7dac6893bacf57c1287dad22693295d/results.bin
+@@ -0,0 +1 @@
++o/classes
+diff --git a/node_modules/react-native-image-code-scanner/android/build/.transforms/f7dac6893bacf57c1287dad22693295d/transformed/classes/classes_dex/classes.dex b/node_modules/react-native-image-code-scanner/android/build/.transforms/f7dac6893bacf57c1287dad22693295d/transformed/classes/classes_dex/classes.dex
+new file mode 100644
+index 0000000..7caa840
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/.transforms/f7dac6893bacf57c1287dad22693295d/transformed/classes/classes_dex/classes.dex differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/buildConfig/debug/com/imagecodescanner/BuildConfig.java b/node_modules/react-native-image-code-scanner/android/build/generated/source/buildConfig/debug/com/imagecodescanner/BuildConfig.java
+new file mode 100644
+index 0000000..bd66668
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/buildConfig/debug/com/imagecodescanner/BuildConfig.java
+@@ -0,0 +1,10 @@
++/**
++ * Automatically generated file. DO NOT MODIFY
++ */
++package com.imagecodescanner;
++
++public final class BuildConfig {
++  public static final boolean DEBUG = Boolean.parseBoolean("true");
++  public static final String LIBRARY_PACKAGE_NAME = "com.imagecodescanner";
++  public static final String BUILD_TYPE = "debug";
++}
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/java/com/imagecodescanner/NativeImageCodeScannerSpec.java b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/java/com/imagecodescanner/NativeImageCodeScannerSpec.java
+new file mode 100644
+index 0000000..b0484c3
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/java/com/imagecodescanner/NativeImageCodeScannerSpec.java
+@@ -0,0 +1,40 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateModuleJavaSpec.js
++ *
++ * @nolint
++ */
++
++package com.imagecodescanner;
++
++import com.facebook.proguard.annotations.DoNotStrip;
++import com.facebook.react.bridge.Promise;
++import com.facebook.react.bridge.ReactApplicationContext;
++import com.facebook.react.bridge.ReactContextBaseJavaModule;
++import com.facebook.react.bridge.ReactMethod;
++import com.facebook.react.bridge.ReadableArray;
++import com.facebook.react.bridge.ReadableMap;
++import com.facebook.react.turbomodule.core.interfaces.TurboModule;
++import javax.annotation.Nonnull;
++
++public abstract class NativeImageCodeScannerSpec extends ReactContextBaseJavaModule implements TurboModule {
++  public static final String NAME = "ImageCodeScanner";
++
++  public NativeImageCodeScannerSpec(ReactApplicationContext reactContext) {
++    super(reactContext);
++  }
++
++  @Override
++  public @Nonnull String getName() {
++    return NAME;
++  }
++
++  @ReactMethod
++  @DoNotStrip
++  public abstract void scanFromPath(String path, ReadableArray formats, ReadableMap options, Promise promise);
++}
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/CMakeLists.txt b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/CMakeLists.txt
+new file mode 100644
+index 0000000..d33fe54
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/CMakeLists.txt
+@@ -0,0 +1,28 @@
++# Copyright (c) Meta Platforms, Inc. and affiliates.
++#
++# This source code is licensed under the MIT license found in the
++# LICENSE file in the root directory of this source tree.
++
++cmake_minimum_required(VERSION 3.13)
++set(CMAKE_VERBOSE_MAKEFILE on)
++
++file(GLOB react_codegen_SRCS CONFIGURE_DEPENDS *.cpp react/renderer/components/ImageCodeScannerSpec/*.cpp)
++
++add_library(
++  react_codegen_ImageCodeScannerSpec
++  OBJECT
++  ${react_codegen_SRCS}
++)
++
++target_include_directories(react_codegen_ImageCodeScannerSpec PUBLIC . react/renderer/components/ImageCodeScannerSpec)
++
++target_link_libraries(
++  react_codegen_ImageCodeScannerSpec
++  fbjni
++  jsi
++  # We need to link different libraries based on whether we are building rncore or not, that's necessary
++  # because we want to break a circular dependency between react_codegen_rncore and reactnative
++  reactnative
++)
++
++target_compile_reactnative_options(react_codegen_ImageCodeScannerSpec PRIVATE)
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/ImageCodeScannerSpec-generated.cpp b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/ImageCodeScannerSpec-generated.cpp
+new file mode 100644
+index 0000000..560293a
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/ImageCodeScannerSpec-generated.cpp
+@@ -0,0 +1,32 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateModuleJniCpp.js
++ */
++
++#include "ImageCodeScannerSpec.h"
++
++namespace facebook::react {
++
++static facebook::jsi::Value __hostFunction_NativeImageCodeScannerSpecJSI_scanFromPath(facebook::jsi::Runtime& rt, TurboModule &turboModule, const facebook::jsi::Value* args, size_t count) {
++  static jmethodID cachedMethodId = nullptr;
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, PromiseKind, "scanFromPath", "(Ljava/lang/String;Lcom/facebook/react/bridge/ReadableArray;Lcom/facebook/react/bridge/ReadableMap;Lcom/facebook/react/bridge/Promise;)V", args, count, cachedMethodId);
++}
++
++NativeImageCodeScannerSpecJSI::NativeImageCodeScannerSpecJSI(const JavaTurboModule::InitParams &params)
++  : JavaTurboModule(params) {
++  methodMap_["scanFromPath"] = MethodMetadata {3, __hostFunction_NativeImageCodeScannerSpecJSI_scanFromPath};
++}
++
++std::shared_ptr<TurboModule> ImageCodeScannerSpec_ModuleProvider(const std::string &moduleName, const JavaTurboModule::InitParams &params) {
++  if (moduleName == "ImageCodeScanner") {
++    return std::make_shared<NativeImageCodeScannerSpecJSI>(params);
++  }
++  return nullptr;
++}
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/ImageCodeScannerSpec.h b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/ImageCodeScannerSpec.h
+new file mode 100644
+index 0000000..470fbd5
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/ImageCodeScannerSpec.h
+@@ -0,0 +1,31 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateModuleJniH.js
++ */
++
++#pragma once
++
++#include <ReactCommon/JavaTurboModule.h>
++#include <ReactCommon/TurboModule.h>
++#include <jsi/jsi.h>
++
++namespace facebook::react {
++
++/**
++ * JNI C++ class for module 'NativeImageCodeScanner'
++ */
++class JSI_EXPORT NativeImageCodeScannerSpecJSI : public JavaTurboModule {
++public:
++  NativeImageCodeScannerSpecJSI(const JavaTurboModule::InitParams &params);
++};
++
++
++JSI_EXPORT
++std::shared_ptr<TurboModule> ImageCodeScannerSpec_ModuleProvider(const std::string &moduleName, const JavaTurboModule::InitParams &params);
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ComponentDescriptors.cpp b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ComponentDescriptors.cpp
+new file mode 100644
+index 0000000..97510fe
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ComponentDescriptors.cpp
+@@ -0,0 +1,22 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateComponentDescriptorCpp.js
++ */
++
++#include <react/renderer/components/ImageCodeScannerSpec/ComponentDescriptors.h>
++#include <react/renderer/core/ConcreteComponentDescriptor.h>
++#include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
++
++namespace facebook::react {
++
++void ImageCodeScannerSpec_registerComponentDescriptorsFromCodegen(
++  std::shared_ptr<const ComponentDescriptorProviderRegistry> registry) {
++
++}
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ComponentDescriptors.h b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ComponentDescriptors.h
+new file mode 100644
+index 0000000..f7e1ca1
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ComponentDescriptors.h
+@@ -0,0 +1,24 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateComponentDescriptorH.js
++ */
++
++#pragma once
++
++#include <react/renderer/components/ImageCodeScannerSpec/ShadowNodes.h>
++#include <react/renderer/core/ConcreteComponentDescriptor.h>
++#include <react/renderer/componentregistry/ComponentDescriptorProviderRegistry.h>
++
++namespace facebook::react {
++
++
++
++void ImageCodeScannerSpec_registerComponentDescriptorsFromCodegen(
++  std::shared_ptr<const ComponentDescriptorProviderRegistry> registry);
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/EventEmitters.cpp b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/EventEmitters.cpp
+new file mode 100644
+index 0000000..3edccfa
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/EventEmitters.cpp
+@@ -0,0 +1,16 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateEventEmitterCpp.js
++ */
++
++#include <react/renderer/components/ImageCodeScannerSpec/EventEmitters.h>
++
++
++namespace facebook::react {
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/EventEmitters.h b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/EventEmitters.h
+new file mode 100644
+index 0000000..2845a63
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/EventEmitters.h
+@@ -0,0 +1,17 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateEventEmitterH.js
++ */
++#pragma once
++
++#include <react/renderer/components/view/ViewEventEmitter.h>
++
++
++namespace facebook::react {
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ImageCodeScannerSpecJSI.h b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ImageCodeScannerSpecJSI.h
+new file mode 100644
+index 0000000..2448035
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ImageCodeScannerSpecJSI.h
+@@ -0,0 +1,94 @@
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateModuleH.js
++ */
++
++#pragma once
++
++#include <ReactCommon/TurboModule.h>
++#include <react/bridging/Bridging.h>
++
++namespace facebook::react {
++
++
++#pragma mark - NativeImageCodeScannerScanResult
++
++template <typename P0, typename P1, typename P2>
++struct NativeImageCodeScannerScanResult {
++  P0 content;
++  P1 format;
++  P2 boundingBox;
++  bool operator==(const NativeImageCodeScannerScanResult &other) const {
++    return content == other.content && format == other.format && boundingBox == other.boundingBox;
++  }
++};
++
++template <typename T>
++struct NativeImageCodeScannerScanResultBridging {
++  static T types;
++
++  static T fromJs(
++      jsi::Runtime &rt,
++      const jsi::Object &value,
++      const std::shared_ptr<CallInvoker> &jsInvoker) {
++    T result{
++      bridging::fromJs<decltype(types.content)>(rt, value.getProperty(rt, "content"), jsInvoker),
++      bridging::fromJs<decltype(types.format)>(rt, value.getProperty(rt, "format"), jsInvoker),
++      bridging::fromJs<decltype(types.boundingBox)>(rt, value.getProperty(rt, "boundingBox"), jsInvoker)};
++    return result;
++  }
++
++#ifdef DEBUG
++  static jsi::String contentToJs(jsi::Runtime &rt, decltype(types.content) value) {
++    return bridging::toJs(rt, value);
++  }
++  static jsi::String formatToJs(jsi::Runtime &rt, decltype(types.format) value) {
++    return bridging::toJs(rt, value);
++  }
++  static jsi::Object boundingBoxToJs(jsi::Runtime &rt, decltype(types.boundingBox) value) {
++    return bridging::toJs(rt, value);
++  }
++#endif
++
++  static jsi::Object toJs(
++      jsi::Runtime &rt,
++      const T &value,
++      const std::shared_ptr<CallInvoker> &jsInvoker) {
++    auto result = facebook::jsi::Object(rt);
++    result.setProperty(rt, "content", bridging::toJs(rt, value.content, jsInvoker));
++    result.setProperty(rt, "format", bridging::toJs(rt, value.format, jsInvoker));
++    if (value.boundingBox) {
++      result.setProperty(rt, "boundingBox", bridging::toJs(rt, value.boundingBox.value(), jsInvoker));
++    }
++    return result;
++  }
++};
++
++
++template <typename T>
++class JSI_EXPORT NativeImageCodeScannerCxxSpec : public TurboModule {
++public:
++  static constexpr std::string_view kModuleName = "ImageCodeScanner";
++
++protected:
++  NativeImageCodeScannerCxxSpec(std::shared_ptr<CallInvoker> jsInvoker) : TurboModule(std::string{NativeImageCodeScannerCxxSpec::kModuleName}, jsInvoker) {
++    methodMap_["scanFromPath"] = MethodMetadata {.argCount = 3, .invoker = __scanFromPath};
++  }
++  
++private:
++  static jsi::Value __scanFromPath(jsi::Runtime &rt, TurboModule &turboModule, const jsi::Value* args, size_t count) {
++    static_assert(
++      bridging::getParameterCount(&T::scanFromPath) == 4,
++      "Expected scanFromPath(...) to have 4 parameters");
++    return bridging::callFromJs<jsi::Value>(rt, &T::scanFromPath,  static_cast<NativeImageCodeScannerCxxSpec*>(&turboModule)->jsInvoker_, static_cast<T*>(&turboModule),
++      count <= 0 ? throw jsi::JSError(rt, "Expected argument in position 0 to be passed") : args[0].asString(rt),
++      count <= 1 ? throw jsi::JSError(rt, "Expected argument in position 1 to be passed") : args[1].asObject(rt).asArray(rt),
++      count <= 2 ? throw jsi::JSError(rt, "Expected argument in position 2 to be passed") : args[2].asObject(rt));
++  }
++};
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/Props.cpp b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/Props.cpp
+new file mode 100644
+index 0000000..20a78a7
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/Props.cpp
+@@ -0,0 +1,19 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GeneratePropsCpp.js
++ */
++
++#include <react/renderer/components/ImageCodeScannerSpec/Props.h>
++#include <react/renderer/core/PropsParserContext.h>
++#include <react/renderer/core/propsConversions.h>
++
++namespace facebook::react {
++
++
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/Props.h b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/Props.h
+new file mode 100644
+index 0000000..870864b
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/Props.h
+@@ -0,0 +1,18 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GeneratePropsH.js
++ */
++#pragma once
++
++
++
++namespace facebook::react {
++
++
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ShadowNodes.cpp b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ShadowNodes.cpp
+new file mode 100644
+index 0000000..22dfd26
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ShadowNodes.cpp
+@@ -0,0 +1,17 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateShadowNodeCpp.js
++ */
++
++#include <react/renderer/components/ImageCodeScannerSpec/ShadowNodes.h>
++
++namespace facebook::react {
++
++
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ShadowNodes.h b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ShadowNodes.h
+new file mode 100644
+index 0000000..4e010c0
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/ShadowNodes.h
+@@ -0,0 +1,23 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateShadowNodeH.js
++ */
++
++#pragma once
++
++#include <react/renderer/components/ImageCodeScannerSpec/EventEmitters.h>
++#include <react/renderer/components/ImageCodeScannerSpec/Props.h>
++#include <react/renderer/components/ImageCodeScannerSpec/States.h>
++#include <react/renderer/components/view/ConcreteViewShadowNode.h>
++#include <jsi/jsi.h>
++
++namespace facebook::react {
++
++
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/States.cpp b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/States.cpp
+new file mode 100644
+index 0000000..ba6c97f
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/States.cpp
+@@ -0,0 +1,16 @@
++
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateStateCpp.js
++ */
++#include <react/renderer/components/ImageCodeScannerSpec/States.h>
++
++namespace facebook::react {
++
++
++
++} // namespace facebook::react
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/States.h b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/States.h
+new file mode 100644
+index 0000000..2e55bce
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/jni/react/renderer/components/ImageCodeScannerSpec/States.h
+@@ -0,0 +1,20 @@
++/**
++ * This code was generated by [react-native-codegen](https://www.npmjs.com/package/react-native-codegen).
++ *
++ * Do not edit this file as changes may cause incorrect behavior and will be lost
++ * once the code is regenerated.
++ *
++ * @generated by codegen project: GenerateStateH.js
++ */
++#pragma once
++
++#include <react/renderer/core/StateData.h>
++#ifdef RN_SERIALIZABLE_STATE
++#include <folly/dynamic.h>
++#endif
++
++namespace facebook::react {
++
++
++
++} // namespace facebook::react
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/schema.json b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/schema.json
+new file mode 100644
+index 0000000..f8a8bc2
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/generated/source/codegen/schema.json
+@@ -0,0 +1 @@
++{"libraryName":"","modules":{"NativeImageCodeScanner":{"type":"NativeModule","aliasMap":{"ScanResult":{"type":"ObjectTypeAnnotation","properties":[{"name":"content","optional":false,"typeAnnotation":{"type":"StringTypeAnnotation"}},{"name":"format","optional":false,"typeAnnotation":{"type":"StringTypeAnnotation"}},{"name":"boundingBox","optional":true,"typeAnnotation":{"type":"ObjectTypeAnnotation","properties":[{"name":"left","optional":false,"typeAnnotation":{"type":"NumberTypeAnnotation"}},{"name":"top","optional":false,"typeAnnotation":{"type":"NumberTypeAnnotation"}},{"name":"right","optional":false,"typeAnnotation":{"type":"NumberTypeAnnotation"}},{"name":"bottom","optional":false,"typeAnnotation":{"type":"NumberTypeAnnotation"}}]}}]}},"enumMap":{},"spec":{"eventEmitters":[],"methods":[{"name":"scanFromPath","optional":false,"typeAnnotation":{"type":"FunctionTypeAnnotation","returnTypeAnnotation":{"type":"PromiseTypeAnnotation","elementType":{"type":"ArrayTypeAnnotation","elementType":{"type":"TypeAliasTypeAnnotation","name":"ScanResult"}}},"params":[{"name":"path","optional":false,"typeAnnotation":{"type":"StringTypeAnnotation"}},{"name":"formats","optional":false,"typeAnnotation":{"type":"ArrayTypeAnnotation","elementType":{"type":"StringTypeAnnotation"}}},{"name":"options","optional":false,"typeAnnotation":{"type":"ObjectTypeAnnotation","properties":[{"name":"enhanceContrast","optional":false,"typeAnnotation":{"type":"BooleanTypeAnnotation"}},{"name":"convertToGrayscale","optional":false,"typeAnnotation":{"type":"BooleanTypeAnnotation"}},{"name":"tryRotations","optional":false,"typeAnnotation":{"type":"BooleanTypeAnnotation"}}]}}]}}]},"moduleName":"ImageCodeScanner"}}}
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/aapt_friendly_merged_manifests/debug/processDebugManifest/aapt/AndroidManifest.xml b/node_modules/react-native-image-code-scanner/android/build/intermediates/aapt_friendly_merged_manifests/debug/processDebugManifest/aapt/AndroidManifest.xml
+new file mode 100644
+index 0000000..ac92806
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/aapt_friendly_merged_manifests/debug/processDebugManifest/aapt/AndroidManifest.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="com.imagecodescanner" >
++
++    <uses-sdk android:minSdkVersion="24" />
++
++</manifest>
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/aapt_friendly_merged_manifests/debug/processDebugManifest/aapt/output-metadata.json b/node_modules/react-native-image-code-scanner/android/build/intermediates/aapt_friendly_merged_manifests/debug/processDebugManifest/aapt/output-metadata.json
+new file mode 100644
+index 0000000..691b7b9
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/aapt_friendly_merged_manifests/debug/processDebugManifest/aapt/output-metadata.json
+@@ -0,0 +1,18 @@
++{
++  "version": 3,
++  "artifactType": {
++    "type": "AAPT_FRIENDLY_MERGED_MANIFESTS",
++    "kind": "Directory"
++  },
++  "applicationId": "com.imagecodescanner",
++  "variantName": "debug",
++  "elements": [
++    {
++      "type": "SINGLE",
++      "filters": [],
++      "attributes": [],
++      "outputFile": "AndroidManifest.xml"
++    }
++  ],
++  "elementType": "File"
++}
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/aar_metadata/debug/writeDebugAarMetadata/aar-metadata.properties b/node_modules/react-native-image-code-scanner/android/build/intermediates/aar_metadata/debug/writeDebugAarMetadata/aar-metadata.properties
+new file mode 100644
+index 0000000..1211b1e
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/aar_metadata/debug/writeDebugAarMetadata/aar-metadata.properties
+@@ -0,0 +1,6 @@
++aarFormatVersion=1.0
++aarMetadataVersion=1.0
++minCompileSdk=1
++minCompileSdkExtension=0
++minAndroidGradlePluginVersion=1.0.0
++coreLibraryDesugaringEnabled=false
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/annotation_processor_list/debug/javaPreCompileDebug/annotationProcessors.json b/node_modules/react-native-image-code-scanner/android/build/intermediates/annotation_processor_list/debug/javaPreCompileDebug/annotationProcessors.json
+new file mode 100644
+index 0000000..9e26dfe
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/annotation_processor_list/debug/javaPreCompileDebug/annotationProcessors.json
+@@ -0,0 +1 @@
++{}
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_library_classes_jar/debug/bundleLibCompileToJarDebug/classes.jar b/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_library_classes_jar/debug/bundleLibCompileToJarDebug/classes.jar
+new file mode 100644
+index 0000000..489871a
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_library_classes_jar/debug/bundleLibCompileToJarDebug/classes.jar differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar b/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar
+new file mode 100644
+index 0000000..39bc855
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_symbol_list/debug/generateDebugRFile/R.txt b/node_modules/react-native-image-code-scanner/android/build/intermediates/compile_symbol_list/debug/generateDebugRFile/R.txt
+new file mode 100644
+index 0000000..e69de29
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/debug/packageDebugResources/compile-file-map.properties b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/debug/packageDebugResources/compile-file-map.properties
+new file mode 100644
+index 0000000..816072c
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/debug/packageDebugResources/compile-file-map.properties
+@@ -0,0 +1 @@
++#Wed Apr 15 21:40:13 CST 2026
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/debug/packageDebugResources/merger.xml b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/debug/packageDebugResources/merger.xml
+new file mode 100644
+index 0000000..18a2777
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/debug/packageDebugResources/merger.xml
+@@ -0,0 +1,2 @@
++<?xml version="1.0" encoding="utf-8"?>
++<merger version="3"><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="main$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="main" generated-set="main$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="debug$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/debug/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="debug" generated-set="debug$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/debug/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="generated$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/build/generated/res/resValues/debug"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="generated" generated-set="generated$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/build/generated/res/resValues/debug"/></dataSet><mergedItems/></merger>
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugAssets/merger.xml b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugAssets/merger.xml
+new file mode 100644
+index 0000000..ef4a323
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugAssets/merger.xml
+@@ -0,0 +1,2 @@
++<?xml version="1.0" encoding="utf-8"?>
++<merger version="3"><dataSet config="main" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/assets"/></dataSet><dataSet config="debug" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/debug/assets"/></dataSet><dataSet config="generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/build/intermediates/shader_assets/debug/compileDebugShaders/out"/></dataSet></merger>
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugJniLibFolders/merger.xml b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugJniLibFolders/merger.xml
+new file mode 100644
+index 0000000..13dec14
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugJniLibFolders/merger.xml
+@@ -0,0 +1,2 @@
++<?xml version="1.0" encoding="utf-8"?>
++<merger version="3"><dataSet config="main" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/jniLibs"/></dataSet><dataSet config="debug" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/debug/jniLibs"/></dataSet></merger>
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugShaders/merger.xml b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugShaders/merger.xml
+new file mode 100644
+index 0000000..6758997
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/incremental/mergeDebugShaders/merger.xml
+@@ -0,0 +1,2 @@
++<?xml version="1.0" encoding="utf-8"?>
++<merger version="3"><dataSet config="main" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/shaders"/></dataSet><dataSet config="debug" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/debug/shaders"/></dataSet></merger>
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/java_res/debug/processDebugJavaRes/out/META-INF/react-native-image-code-scanner_debug.kotlin_module b/node_modules/react-native-image-code-scanner/android/build/intermediates/java_res/debug/processDebugJavaRes/out/META-INF/react-native-image-code-scanner_debug.kotlin_module
+new file mode 100644
+index 0000000..9dbc290
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/intermediates/java_res/debug/processDebugJavaRes/out/META-INF/react-native-image-code-scanner_debug.kotlin_module differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/imagecodescanner/BuildConfig.class b/node_modules/react-native-image-code-scanner/android/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/imagecodescanner/BuildConfig.class
+new file mode 100644
+index 0000000..9c669ba
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/imagecodescanner/BuildConfig.class differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/imagecodescanner/NativeImageCodeScannerSpec.class b/node_modules/react-native-image-code-scanner/android/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/imagecodescanner/NativeImageCodeScannerSpec.class
+new file mode 100644
+index 0000000..193ac4a
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes/com/imagecodescanner/NativeImageCodeScannerSpec.class differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/local_only_symbol_list/debug/parseDebugLocalResources/R-def.txt b/node_modules/react-native-image-code-scanner/android/build/intermediates/local_only_symbol_list/debug/parseDebugLocalResources/R-def.txt
+new file mode 100644
+index 0000000..78ac5b8
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/local_only_symbol_list/debug/parseDebugLocalResources/R-def.txt
+@@ -0,0 +1,2 @@
++R_DEF: Internal format may change without notice
++local
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/manifest_merge_blame_file/debug/processDebugManifest/manifest-merger-blame-debug-report.txt b/node_modules/react-native-image-code-scanner/android/build/intermediates/manifest_merge_blame_file/debug/processDebugManifest/manifest-merger-blame-debug-report.txt
+new file mode 100644
+index 0000000..0512b2b
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/manifest_merge_blame_file/debug/processDebugManifest/manifest-merger-blame-debug-report.txt
+@@ -0,0 +1,7 @@
++1<?xml version="1.0" encoding="utf-8"?>
++2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++3    package="com.imagecodescanner" >
++4
++5    <uses-sdk android:minSdkVersion="24" />
++6
++7</manifest>
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/merged_manifest/debug/processDebugManifest/AndroidManifest.xml b/node_modules/react-native-image-code-scanner/android/build/intermediates/merged_manifest/debug/processDebugManifest/AndroidManifest.xml
+new file mode 100644
+index 0000000..ac92806
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/merged_manifest/debug/processDebugManifest/AndroidManifest.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="com.imagecodescanner" >
++
++    <uses-sdk android:minSdkVersion="24" />
++
++</manifest>
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/navigation_json/debug/extractDeepLinksDebug/navigation.json b/node_modules/react-native-image-code-scanner/android/build/intermediates/navigation_json/debug/extractDeepLinksDebug/navigation.json
+new file mode 100644
+index 0000000..0637a08
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/navigation_json/debug/extractDeepLinksDebug/navigation.json
+@@ -0,0 +1 @@
++[]
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/nested_resources_validation_report/debug/generateDebugResources/nestedResourcesValidationReport.txt b/node_modules/react-native-image-code-scanner/android/build/intermediates/nested_resources_validation_report/debug/generateDebugResources/nestedResourcesValidationReport.txt
+new file mode 100644
+index 0000000..08f4ebe
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/nested_resources_validation_report/debug/generateDebugResources/nestedResourcesValidationReport.txt
+@@ -0,0 +1 @@
++0 Warning/Error
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/runtime_library_classes_jar/debug/bundleLibRuntimeToJarDebug/classes.jar b/node_modules/react-native-image-code-scanner/android/build/intermediates/runtime_library_classes_jar/debug/bundleLibRuntimeToJarDebug/classes.jar
+new file mode 100644
+index 0000000..383de3b
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/intermediates/runtime_library_classes_jar/debug/bundleLibRuntimeToJarDebug/classes.jar differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/intermediates/symbol_list_with_package_name/debug/generateDebugRFile/package-aware-r.txt b/node_modules/react-native-image-code-scanner/android/build/intermediates/symbol_list_with_package_name/debug/generateDebugRFile/package-aware-r.txt
+new file mode 100644
+index 0000000..6d4577d
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/intermediates/symbol_list_with_package_name/debug/generateDebugRFile/package-aware-r.txt
+@@ -0,0 +1 @@
++com.imagecodescanner
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab
+new file mode 100644
+index 0000000..f1e4825
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.keystream
+new file mode 100644
+index 0000000..9939a7b
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.keystream.len
+new file mode 100644
+index 0000000..d020462
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.len
+new file mode 100644
+index 0000000..01bdaa1
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.values.at
+new file mode 100644
+index 0000000..582ed9e
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i
+new file mode 100644
+index 0000000..64a13bc
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab
+new file mode 100644
+index 0000000..ae93a26
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.keystream
+new file mode 100644
+index 0000000..2437663
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.keystream.len
+new file mode 100644
+index 0000000..5ca716f
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.len
+new file mode 100644
+index 0000000..a9f80ae
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.values.at
+new file mode 100644
+index 0000000..3737e13
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab_i
+new file mode 100644
+index 0000000..781d10f
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-attributes.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab
+new file mode 100644
+index 0000000..7dcecd8
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.keystream
+new file mode 100644
+index 0000000..2437663
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.keystream.len
+new file mode 100644
+index 0000000..5ca716f
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.len
+new file mode 100644
+index 0000000..a9f80ae
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.values.at
+new file mode 100644
+index 0000000..23c28dd
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab_i
+new file mode 100644
+index 0000000..781d10f
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/class-fq-name-to-source.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab
+new file mode 100644
+index 0000000..541a4d9
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.keystream
+new file mode 100644
+index 0000000..d87749e
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.keystream.len
+new file mode 100644
+index 0000000..36189d3
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.len
+new file mode 100644
+index 0000000..2a17e6e
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.values.at
+new file mode 100644
+index 0000000..c6939ca
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab_i
+new file mode 100644
+index 0000000..d02b6e4
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/constants.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab
+new file mode 100644
+index 0000000..998b33b
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.keystream
+new file mode 100644
+index 0000000..53441d7
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.keystream.len
+new file mode 100644
+index 0000000..5ca716f
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.len
+new file mode 100644
+index 0000000..a9f80ae
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.values.at
+new file mode 100644
+index 0000000..23c28dd
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab_i
+new file mode 100644
+index 0000000..b494a78
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/internal-name-to-source.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab
+new file mode 100644
+index 0000000..8e71d5f
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.keystream
+new file mode 100644
+index 0000000..a83598a
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.keystream.len
+new file mode 100644
+index 0000000..93e26b0
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.len
+new file mode 100644
+index 0000000..93a595b
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.values.at
+new file mode 100644
+index 0000000..f104981
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab_i
+new file mode 100644
+index 0000000..532d922
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab
+new file mode 100644
+index 0000000..82f0346
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.keystream
+new file mode 100644
+index 0000000..9939a7b
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.keystream.len
+new file mode 100644
+index 0000000..d020462
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.len
+new file mode 100644
+index 0000000..01bdaa1
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.values.at
+new file mode 100644
+index 0000000..8af6523
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab_i
+new file mode 100644
+index 0000000..64a13bc
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/source-to-classes.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab
+new file mode 100644
+index 0000000..b24e2bc
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.keystream
+new file mode 100644
+index 0000000..9e39ce8
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.keystream.len
+new file mode 100644
+index 0000000..c259288
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.len
+new file mode 100644
+index 0000000..01bdaa1
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.values.at
+new file mode 100644
+index 0000000..1f82b0b
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab_i
+new file mode 100644
+index 0000000..1ef3b81
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/subtypes.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab
+new file mode 100644
+index 0000000..c1c18cf
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.keystream
+new file mode 100644
+index 0000000..4a42bd8
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.keystream.len
+new file mode 100644
+index 0000000..2537434
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.len
+new file mode 100644
+index 0000000..01bdaa1
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.values.at
+new file mode 100644
+index 0000000..c528b71
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab_i
+new file mode 100644
+index 0000000..afad80a
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm/kotlin/supertypes.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/counters.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/counters.tab
+new file mode 100644
+index 0000000..c393a51
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/counters.tab
+@@ -0,0 +1,2 @@
++3
++0
+\ No newline at end of file
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab
+new file mode 100644
+index 0000000..7a39fc5
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.keystream
+new file mode 100644
+index 0000000..9939a7b
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.keystream.len
+new file mode 100644
+index 0000000..d020462
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.len
+new file mode 100644
+index 0000000..01bdaa1
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.values.at
+new file mode 100644
+index 0000000..9f383b5
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab_i
+new file mode 100644
+index 0000000..64a13bc
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/file-to-id.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab
+new file mode 100644
+index 0000000..935c571
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.keystream
+new file mode 100644
+index 0000000..636f34a
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.keystream.len
+new file mode 100644
+index 0000000..29ce11c
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.len
+new file mode 100644
+index 0000000..a9f80ae
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.values.at
+new file mode 100644
+index 0000000..cdef98d
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab_i
+new file mode 100644
+index 0000000..e9905b3
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/id-to-file.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab
+new file mode 100644
+index 0000000..f12f9bb
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.keystream b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.keystream
+new file mode 100644
+index 0000000..8e7eb15
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.keystream differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.keystream.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.keystream.len
+new file mode 100644
+index 0000000..8fb5f03
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.keystream.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.len
+new file mode 100644
+index 0000000..f2c25a7
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.values.at b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.values.at
+new file mode 100644
+index 0000000..72251e4
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab.values.at differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab_i b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab_i
+new file mode 100644
+index 0000000..20633ee
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab_i differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab_i.len b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab_i.len
+new file mode 100644
+index 0000000..131e265
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/lookups/lookups.tab_i.len differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/last-build.bin b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/last-build.bin
+new file mode 100644
+index 0000000..fe78d44
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/cacheable/last-build.bin differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/classpath-snapshot/shrunk-classpath-snapshot.bin b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/classpath-snapshot/shrunk-classpath-snapshot.bin
+new file mode 100644
+index 0000000..5114c67
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/classpath-snapshot/shrunk-classpath-snapshot.bin differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/local-state/build-history.bin b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/local-state/build-history.bin
+new file mode 100644
+index 0000000..3391216
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/kotlin/compileDebugKotlin/local-state/build-history.bin differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/outputs/logs/manifest-merger-debug-report.txt b/node_modules/react-native-image-code-scanner/android/build/outputs/logs/manifest-merger-debug-report.txt
+new file mode 100644
+index 0000000..54451f9
+--- /dev/null
++++ b/node_modules/react-native-image-code-scanner/android/build/outputs/logs/manifest-merger-debug-report.txt
+@@ -0,0 +1,16 @@
++-- Merging decision tree log ---
++manifest
++ADDED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml:1:1-2:12
++INJECTED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml:1:1-2:12
++	package
++		INJECTED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml
++	xmlns:android
++		ADDED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml:1:11-69
++uses-sdk
++INJECTED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml reason: use-sdk injection requested
++INJECTED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml
++INJECTED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml
++	android:targetSdkVersion
++		INJECTED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml
++	android:minSdkVersion
++		INJECTED from /home/dandan/git/wanghongyu0628/offline-table-rn/node_modules/react-native-image-code-scanner/android/src/main/AndroidManifest.xml
+diff --git a/node_modules/react-native-image-code-scanner/android/build/tmp/compileDebugJavaWithJavac/previous-compilation-data.bin b/node_modules/react-native-image-code-scanner/android/build/tmp/compileDebugJavaWithJavac/previous-compilation-data.bin
+new file mode 100644
+index 0000000..7b4550a
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/tmp/compileDebugJavaWithJavac/previous-compilation-data.bin differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/META-INF/react-native-image-code-scanner_debug.kotlin_module b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/META-INF/react-native-image-code-scanner_debug.kotlin_module
+new file mode 100644
+index 0000000..9dbc290
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/META-INF/react-native-image-code-scanner_debug.kotlin_module differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerModule$Companion.class b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerModule$Companion.class
+new file mode 100644
+index 0000000..f58a15e
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerModule$Companion.class differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerModule.class b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerModule.class
+new file mode 100644
+index 0000000..9508e87
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerModule.class differ
+diff --git a/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerPackage.class b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerPackage.class
+new file mode 100644
+index 0000000..38ce17c
+Binary files /dev/null and b/node_modules/react-native-image-code-scanner/android/build/tmp/kotlin-classes/debug/com/imagecodescanner/ImageCodeScannerPackage.class differ
+diff --git a/node_modules/react-native-image-code-scanner/android/src/main/java/com/imagecodescanner/ImageCodeScannerModule.kt b/node_modules/react-native-image-code-scanner/android/src/main/java/com/imagecodescanner/ImageCodeScannerModule.kt
+index 95ad1b7..5682c8d 100644
+--- a/node_modules/react-native-image-code-scanner/android/src/main/java/com/imagecodescanner/ImageCodeScannerModule.kt
++++ b/node_modules/react-native-image-code-scanner/android/src/main/java/com/imagecodescanner/ImageCodeScannerModule.kt
+@@ -25,7 +25,7 @@ class ImageCodeScannerModule(reactContext: ReactApplicationContext) :
+   }
+ 
+   private fun scaleBitmapIfNeeded(bitmap: Bitmap): Bitmap {
+-    val maxSize = 1024 // Max width or height
++    val maxSize = 4096 // 不压缩 3k 原图，ML Kit 能直接处理
+     val width = bitmap.width
+     val height = bitmap.height
+     
+@@ -130,8 +130,11 @@ class ImageCodeScannerModule(reactContext: ReactApplicationContext) :
+       BitmapFactory.decodeFile(imgFile.absolutePath, bitmapOptions)
+       
+       // Calculate sample size if image is too large
++      // 保存原图尺寸（decode 后 outWidth 会被覆盖）
++      val realOriginalWidth = bitmapOptions.outWidth
++      val realOriginalHeight = bitmapOptions.outHeight
+       var sampleSize = 1
+-      val maxDimension = 2048
++      val maxDimension = 4096  // 从 2048 提高，保留更多像素给 ML Kit 识别
+       while (bitmapOptions.outWidth / sampleSize > maxDimension || bitmapOptions.outHeight / sampleSize > maxDimension) {
+         sampleSize *= 2
+       }
+@@ -147,6 +150,12 @@ class ImageCodeScannerModule(reactContext: ReactApplicationContext) :
+       
+       // Scale if needed for better processing
+       val bitmap = scaleBitmapIfNeeded(originalBitmap)
++
++      // 计算从 processed bitmap 到原始图片的缩放因子（用于还原 boundingBox 坐标）
++      val scaleXToOriginal = realOriginalWidth.toFloat() / bitmap.width
++      val scaleYToOriginal = realOriginalHeight.toFloat() / bitmap.height
++      // 注意：这里不回收 originalBitmap，因为需要获取其尺寸信息
++      // 实际上 bitmapOptions.outWidth 已经是原图尺寸，所以可以安全回收
+       if (bitmap !== originalBitmap && !originalBitmap.isRecycled) {
+         originalBitmap.recycle()
+       }
+@@ -218,10 +227,15 @@ class ImageCodeScannerModule(reactContext: ReactApplicationContext) :
+       
+       var currentIndex = 0
+ 
++      // 合并所有变体的结果，按 content 去重
++      val mergedResults = mutableMapOf<String, WritableMap>()
++
+       fun tryNextImage() {
+         if (currentIndex >= imagesToTry.size) {
+-          // No more images to try, return empty result
+-          val arr = Arguments.fromList(emptyList<String>())
++          // 所有变体扫描完毕，返回合并结果
++          val arr = Arguments.createArray()
++          mergedResults.values.forEach { map -> arr.pushMap(map) }
++          android.util.Log.d("ImageCodeScanner", "All variants done, total unique codes: ${mergedResults.size}")
+           cleanupBitmaps()
+           promise.resolve(arr)
+           return
+@@ -236,44 +250,47 @@ class ImageCodeScannerModule(reactContext: ReactApplicationContext) :
+         scanner.process(image)
+           .addOnSuccessListener { barcodes ->
+             try {
+-              if (barcodes.isNotEmpty()) {
+-                // Found barcodes, process and return
+-                val codes = barcodes
+-                  .mapNotNull { barcode -> 
+-                    val value = barcode.displayValue ?: barcode.rawValue
+-                    if (value != null && value.isNotEmpty()) {
+-                      val format = when (barcode.format) {
+-                        Barcode.FORMAT_QR_CODE -> "QR_CODE"
+-                        Barcode.FORMAT_CODE_128 -> "CODE_128"
+-                        Barcode.FORMAT_CODE_39 -> "CODE_39"
+-                        Barcode.FORMAT_CODE_93 -> "CODE_93"
+-                        Barcode.FORMAT_EAN_13 -> "EAN_13"
+-                        Barcode.FORMAT_EAN_8 -> "EAN_8"
+-                        Barcode.FORMAT_UPC_A -> "UPC_A"
+-                        Barcode.FORMAT_UPC_E -> "UPC_E"
+-                        Barcode.FORMAT_PDF417 -> "PDF_417"
+-                        Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
+-                        Barcode.FORMAT_AZTEC -> "AZTEC"
+-                        Barcode.FORMAT_ITF -> "ITF"
+-                        Barcode.FORMAT_CODABAR -> "CODABAR"
+-                        else -> "UNKNOWN"
+-                      }
+-                      val resultMap = Arguments.createMap()
+-                      resultMap.putString("content", value)
+-                      resultMap.putString("format", format)
+-                      resultMap
+-                    } else null
++              for (barcode in barcodes) {
++                val value = barcode.displayValue ?: barcode.rawValue
++                if (value != null && value.isNotEmpty() && !mergedResults.containsKey(value)) {
++                  val format = when (barcode.format) {
++                    Barcode.FORMAT_QR_CODE -> "QR_CODE"
++                    Barcode.FORMAT_CODE_128 -> "CODE_128"
++                    Barcode.FORMAT_CODE_39 -> "CODE_39"
++                    Barcode.FORMAT_CODE_93 -> "CODE_93"
++                    Barcode.FORMAT_EAN_13 -> "EAN_13"
++                    Barcode.FORMAT_EAN_8 -> "EAN_8"
++                    Barcode.FORMAT_UPC_A -> "UPC_A"
++                    Barcode.FORMAT_UPC_E -> "UPC_E"
++                    Barcode.FORMAT_PDF417 -> "PDF_417"
++                    Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
++                    Barcode.FORMAT_AZTEC -> "AZTEC"
++                    Barcode.FORMAT_ITF -> "ITF"
++                    Barcode.FORMAT_CODABAR -> "CODABAR"
++                    else -> "UNKNOWN"
+                   }
+-                  .filter { it != null }
+-                
+-                val arr = Arguments.createArray()
+-                codes.forEach { code -> arr.pushMap(code) }
+-                cleanupBitmaps()
+-                promise.resolve(arr)
+-              } else {
+-                // No barcodes found, try next preprocessing
+-                tryNextImage()
++                  val resultMap = Arguments.createMap()
++                  resultMap.putString("content", value)
++                  resultMap.putString("format", format)
++                  // 添加 boundingBox（反算到原图坐标）
++                  val bbox = barcode.boundingBox
++                  if (bbox != null) {
++                    val isRotated = description.contains("Rotated")
++                    if (!isRotated) {
++                      val bboxMap = Arguments.createMap()
++                      bboxMap.putInt("left", (bbox.left * scaleXToOriginal).toInt())
++                      bboxMap.putInt("top", (bbox.top * scaleYToOriginal).toInt())
++                      bboxMap.putInt("right", (bbox.right * scaleXToOriginal).toInt())
++                      bboxMap.putInt("bottom", (bbox.bottom * scaleYToOriginal).toInt())
++                      resultMap.putMap("boundingBox", bboxMap)
++                    }
++                  }
++                  mergedResults[value] = resultMap
++                }
+               }
++              android.util.Log.d("ImageCodeScanner", "$description found ${barcodes.size} codes, merged total: ${mergedResults.size}")
++              // 继续扫描下一个变体（不再提前返回）
++              tryNextImage()
+             } catch (e: Exception) {
+               android.util.Log.e("ImageCodeScanner", "Error processing results for $description", e)
+               tryNextImage()
+diff --git a/node_modules/react-native-image-code-scanner/lib/typescript/src/NativeImageCodeScanner.d.ts b/node_modules/react-native-image-code-scanner/lib/typescript/src/NativeImageCodeScanner.d.ts
+index 99fad64..ad85655 100644
+--- a/node_modules/react-native-image-code-scanner/lib/typescript/src/NativeImageCodeScanner.d.ts
++++ b/node_modules/react-native-image-code-scanner/lib/typescript/src/NativeImageCodeScanner.d.ts
+@@ -2,6 +2,12 @@ import type { TurboModule } from 'react-native';
+ export interface ScanResult {
+     content: string;
+     format: string;
++    boundingBox?: {
++        left: number;
++        top: number;
++        right: number;
++        bottom: number;
++    };
+ }
+ export interface Spec extends TurboModule {
+     scanFromPath(path: string, formats: string[], options: {
+diff --git a/node_modules/react-native-image-code-scanner/src/NativeImageCodeScanner.ts b/node_modules/react-native-image-code-scanner/src/NativeImageCodeScanner.ts
+index c52a292..c5408c6 100644
+--- a/node_modules/react-native-image-code-scanner/src/NativeImageCodeScanner.ts
++++ b/node_modules/react-native-image-code-scanner/src/NativeImageCodeScanner.ts
+@@ -4,6 +4,12 @@ import { TurboModuleRegistry } from 'react-native';
+ export interface ScanResult {
+   content: string;
+   format: string;
++  boundingBox?: {
++    left: number;
++    top: number;
++    right: number;
++    bottom: number;
++  };
+ }
+ 
+ export interface Spec extends TurboModule {

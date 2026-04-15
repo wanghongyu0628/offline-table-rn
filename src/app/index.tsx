@@ -12,8 +12,20 @@ import { CustomTabBar } from '@/components/home/CustomTabBar';
 import { CreateGridModal } from '@/components/home/CreateGridModal';
 import { getTotalStorageInfo, getAllGridsStorageInfo, formatFileSize, StorageInfo, getMediaDir } from '@/services/storageService';
 
-type TabKey = 'home' | 'search' | 'favorites';
-type HomeSubTab = 'recent' | 'all';
+type TabKey = 'home' | 'search' | 'tools';
+type HomeSubTab = 'all' | 'recent' | 'saved';
+
+// 工具列表
+const TOOLS = [
+  {
+    id: 'qr-compare',
+    title: '二维码对比',
+    desc: '导入 Excel 编码列表，扫描图片二维码，对比差异并标记',
+    icon: 'qr-code-outline' as const,
+    color: '#007AFF',
+    route: '/qr-compare' as const,
+  },
+];
 
 export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
@@ -57,11 +69,13 @@ export default function HomeScreen() {
   const getListData = () => {
     switch (activeTab) {
       case 'home':
-        return homeSubTab === 'recent' ? getRecentGrids() : grids;
+        switch (homeSubTab) {
+          case 'recent': return getRecentGrids();
+          case 'saved': return getFavoriteGrids();
+          default: return grids;
+        }
       case 'search':
         return searchGrids(searchQuery);
-      case 'favorites':
-        return getFavoriteGrids();
       default:
         return grids;
     }
@@ -72,10 +86,14 @@ export default function HomeScreen() {
   // 空状态
   const renderEmpty = () => {
     const config = {
-      home: { icon: 'grid-outline' as const, title: '尚无数据库', sub: '点击 + 创建一个' },
+      home: (() => {
+        if (homeSubTab === 'saved') return { icon: 'bookmark-outline' as const, title: '暂无收藏', sub: '滑动数据库卡片可添加收藏' };
+        return { icon: 'grid-outline' as const, title: '尚无数据库', sub: '点击 + 创建一个' };
+      })(),
       search: { icon: 'search-outline' as const, title: searchQuery ? '未找到匹配的数据库' : '输入关键词搜索数据库', sub: '' },
-      favorites: { icon: 'heart-outline' as const, title: '暂无收藏', sub: '滑动数据库卡片可添加收藏' },
+      tools: { icon: 'construct-outline' as const, title: '', sub: '' },
     }[activeTab];
+    if (!config.title) return null;
     return (
       <View style={s.empty}>
         <Ionicons name={config.icon} size={56} color="#D0D0D0" />
@@ -126,31 +144,59 @@ export default function HomeScreen() {
             ) : null}
           </View>
         );
-      case 'favorites':
+      case 'tools':
         return (
-          <View style={s.favHeader}>
-            <Text style={s.favTitle}>收藏</Text>
+          <View style={s.toolsHeader}>
+            <Text style={s.toolsTitle}>工具</Text>
           </View>
         );
     }
   };
 
+  // 渲染工具页面内容
+  const renderToolsContent = () => (
+    <FlatList
+      data={TOOLS}
+      keyExtractor={(item) => item.id}
+      contentContainerStyle={s.toolsList}
+      renderItem={({ item: tool }) => (
+        <TouchableOpacity
+          style={s.toolCard}
+          onPress={() => router.push(tool.route)}
+          activeOpacity={0.7}
+        >
+          <View style={[s.toolIcon, { backgroundColor: `${tool.color}15` }]}>
+            <Ionicons name={tool.icon} size={28} color={tool.color} />
+          </View>
+          <View style={s.toolInfo}>
+            <Text style={s.toolTitle}>{tool.title}</Text>
+            <Text style={s.toolDesc}>{tool.desc}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#CCC" />
+        </TouchableOpacity>
+      )}
+    />
+  );
+
   return (
     <SafeAreaView style={s.container}>
       {renderHeader()}
-      <FlatList
-        data={displayGrids}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        ListEmptyComponent={renderEmpty}
-        contentContainerStyle={displayGrids.length === 0 ? { flex: 1 } : { paddingBottom: 20 }}
-      />
+      {activeTab === 'tools' ? (
+        renderToolsContent()
+      ) : (
+        <FlatList
+          data={displayGrids}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          ListEmptyComponent={renderEmpty}
+          contentContainerStyle={displayGrids.length === 0 ? { flex: 1 } : { paddingBottom: 20 }}
+        />
+      )}
       {/* 存储统计 — 点击查看详情 */}
-      {storageInfo && (
+      {storageInfo && activeTab === 'home' && (
         <TouchableOpacity
           style={{ paddingHorizontal: 16, paddingVertical: 6, flexDirection: 'row', justifyContent: 'center', borderTopWidth: 0.5, borderTopColor: '#E5E5E5', backgroundColor: '#FAFAFA' }}
           onPress={() => {
-            // 构建每个 Grid 的媒体目录信息
             const lines = grids.map((g) => {
               const dir = getMediaDir(g.name);
               return `${g.name}: ${dir.exists ? '有数据' : '空'}`;
@@ -212,16 +258,52 @@ const s = StyleSheet.create({
     fontSize: 13,
     color: '#007AFF',
   },
-  // 收藏页标题
-  favHeader: {
+  // 工具页
+  toolsHeader: {
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 8,
   },
-  favTitle: {
+  toolsTitle: {
     fontSize: 28,
     fontWeight: 'bold',
     color: '#333',
+  },
+  toolsList: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 20,
+  },
+  toolCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    marginBottom: 12,
+    gap: 14,
+  },
+  toolIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolInfo: {
+    flex: 1,
+  },
+  toolTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  toolDesc: {
+    fontSize: 13,
+    color: '#999',
+    marginTop: 3,
+    lineHeight: 18,
   },
   // 空状态
   empty: {

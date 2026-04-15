@@ -1,34 +1,39 @@
-// 内嵌 Tab 切换 — All | Recent，AppFlowy 风格下划线指示器
+// 内嵌 Tab 切换 — All | Recent | Saved，AppFlowy 风格下划线指示器
 import React from 'react';
 import { Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 
-type TabKey = 'recent' | 'all';
+type TabKey = 'all' | 'recent' | 'saved';
 
 interface Props {
   activeTab: TabKey;
   onTabChange: (tab: TabKey) => void;
 }
 
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'recent', label: 'Recent' },
+  { key: 'saved', label: 'Saved' },
+];
+
 export const HomeTabBar: React.FC<Props> = ({ activeTab, onTabChange }) => {
   return (
     <View style={s.container}>
-      <TouchableOpacity
-        style={s.tab}
-        onPress={() => onTabChange('all')}
-        activeOpacity={0.7}
-      >
-        <Text style={[s.tabText, activeTab === 'all' && s.tabTextActive]}>All</Text>
-        {activeTab === 'all' && <View style={s.indicator} />}
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={s.tab}
-        onPress={() => onTabChange('recent')}
-        activeOpacity={0.7}
-      >
-        <Text style={[s.tabText, activeTab === 'recent' && s.tabTextActive]}>Recent</Text>
-        {activeTab === 'recent' && <View style={s.indicator} />}
-      </TouchableOpacity>
+      {TABS.map((tab) => {
+        const isActive = activeTab === tab.key;
+        return (
+          <TouchableOpacity
+            key={tab.key}
+            style={s.tab}
+            onPress={() => onTabChange(tab.key)}
+            activeOpacity={0.7}
+          >
+            <Text style={[s.tabText, isActive && s.tabTextActive]}>
+              {tab.label}
+            </Text>
+            {isActive && <View style={s.indicator} />}
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 };

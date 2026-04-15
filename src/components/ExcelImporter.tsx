@@ -17,8 +17,9 @@ import {
   importFromExcel,
   isExcelFile,
 } from '@/services/excelService';
-import { Field, Row } from '@/types/database';
+import { Field, isFieldVisible, Row } from '@/types/database';
 import { useGridStore } from '@/store/useGridStore';
+import { useKeepAwake } from 'expo-keep-awake';
 
 interface ProgressInfo {
   percent: number;
@@ -48,6 +49,9 @@ export const ExcelImporter: React.FC<Props> = ({
   const [action, setAction] = useState<'import' | 'export' | null>(null);
   const [progress, setProgress] = useState<ProgressInfo | null>(null);
   const [scanQrCode, setScanQrCode] = useState(false);
+
+  // 处理期间保持屏幕常亮，防止熄屏后 CPU 挂起导致进度停滞
+  useKeepAwake();
 
   // 导入
   const handleImport = async () => {
@@ -103,7 +107,11 @@ export const ExcelImporter: React.FC<Props> = ({
         }, { scanQrCode });
 
       // 构建成功提示
+      const hiddenCount = importedFields.filter(f => !isFieldVisible(f.visibility)).length;
       let successMsg = `已导入 ${importedRows.length} 行、${importedFields.length} 列`;
+      if (hiddenCount > 0) {
+        successMsg += `（其中 ${hiddenCount} 列为隐藏）`;
+      }
       if (qrScanStats && qrScanStats.fields.length > 0) {
         const lines = qrScanStats.fields.map(
           s => `${s.fieldName}：${s.recognized}/${s.totalImages}`

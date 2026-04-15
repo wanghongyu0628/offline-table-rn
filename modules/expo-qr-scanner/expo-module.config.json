@@ -1,0 +1,7 @@
+{
+  "platforms": ["android"],
+  "name": "expo-qr-scanner",
+  "android": {
+    "modules": ["expo.modules.qrscanner.QrScannerModule"]
+  }
+}
