@@ -19,10 +19,13 @@ export interface QrScanResponse {
   uniqueCount: number;
   duplicates: string[];
   debug: string[];
+  imageWidth: number;
+  imageHeight: number;
 }
 
 type QrScannerNativeType = {
   scanImage(options: { path: string }): Promise<QrScanResponse>;
+  quickScan(options: { path: string }): Promise<QrScanResponse>;
   scanRegion(options: { path: string; left: number; top: number; right: number; bottom: number }): Promise<QrScanResponse>;
 };
 
@@ -38,6 +41,16 @@ export const QrScanner = {
   /** 原生模块是否可用 */
   get isAvailable(): boolean {
     return NativeModule != null;
+  },
+
+  /**
+   * 快速扫描单个二维码（仅全图+灰度，找到即返回，适合单码识别场景）
+   * @param imagePath 图片文件路径（支持 file:// 前缀）
+   */
+  async quickScan(imagePath: string): Promise<QrScanResponse> {
+    if (!NativeModule) throw new Error('ExpoQrScanner native module not available');
+    const path = decodeURIComponent(imagePath.replace(/^file:\/\//, ''));
+    return NativeModule.quickScan({ path });
   },
 
   /**

@@ -122,13 +122,13 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
   const [curRect, setCurRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [scanning, setScanning] = useState(false);
 
+  // curRect 的 ref 镜像，避免 onTouchEnd 闭包读到 stale state
+  const curRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+
   // 缩放/拖动 — Reanimated shared values（60fps，不触发 React 重渲染）
   const selZoom = useSharedValue(1);
   const selPanX = useSharedValue(0);
   const selPanY = useSharedValue(0);
-  const selZoomSaved = useSharedValue(1);
-  const selPanXSved = useSharedValue(0);
-  const selPanYSved = useSharedValue(0);
 
   const selAnimStyle = useAnimatedStyle(() => ({
     transform: [
@@ -466,12 +466,14 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
               } else if (g === 'draw' && drawStartRef.current && touches.length === 1) {
                 const start = drawStartRef.current;
                 const { locationX, locationY } = e.nativeEvent;
-                setCurRect({
+                const rect = {
                   x: Math.min(start.x, locationX),
                   y: Math.min(start.y, locationY),
                   w: Math.abs(locationX - start.x),
                   h: Math.abs(locationY - start.y),
-                });
+                };
+                curRectRef.current = rect;
+                setCurRect(rect);
               } else if (g === 'pan' && panStartRef.current && touches.length === 1) {
                 const { locationX, locationY } = e.nativeEvent;
                 const s = panStartRef.current;
@@ -480,13 +482,15 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
               }
             }}
             onTouchEnd={() => {
-              if (gestureRef.current === 'draw' && curRect && curRect.w > 10 && curRect.h > 10) {
-                const ix = (curRect.x - selPanX.value) / selZoom.value;
-                const iy = (curRect.y - selPanY.value) / selZoom.value;
-                const iw = curRect.w / selZoom.value;
-                const ih = curRect.h / selZoom.value;
+              const rect = curRectRef.current;
+              if (gestureRef.current === 'draw' && rect && rect.w > 10 && rect.h > 10) {
+                const ix = (rect.x - selPanX.value) / selZoom.value;
+                const iy = (rect.y - selPanY.value) / selZoom.value;
+                const iw = rect.w / selZoom.value;
+                const ih = rect.h / selZoom.value;
                 setRegions((prev) => [...prev, { x: ix, y: iy, w: iw, h: ih }]);
               }
+              curRectRef.current = null;
               setCurRect(null);
               gestureRef.current = 'none';
               drawStartRef.current = null;
@@ -494,7 +498,7 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
             collapsable={false}
           >
             {/* 图片 + 已画矩形（Animated 驱动，60fps） */}
-            <Animated.View style={[{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }, selAnimStyle]}>
+            <Animated.View pointerEvents="none" style={[{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }, selAnimStyle]}>
               <Image
                 source={{ uri: currentImage?.annotatedUri || currentImage?.imageUri }}
                 style={{ width: '100%', height: '100%' }}
@@ -552,19 +556,29 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
                   if (regions.length === 0 || !currentImage) return;
                   setScanning(true);
                   try {
-                    const displaySize = SCREEN_WIDTH;
-                    const origSize = 3072;
-                    const ratio = origSize / displaySize;
+                    const origW = currentImage.imageWidth || 3072;
+                    const origH = currentImage.imageHeight || 3072;
+                    // resizeMode="contain" 在正方形容器中的实际映射
+                    const containerSize = SCREEN_WIDTH;
+                    const scaleFactor = Math.min(containerSize / origW, containerSize / origH);
+                    const displayW = origW * scaleFactor;
+                    const displayH = origH * scaleFactor;
+                    // contain 居中后的 letterbox 偏移
+                    const offsetX = (containerSize - displayW) / 2;
+                    const offsetY = (containerSize - displayH) / 2;
+
                     let totalNew = 0;
                     let updatedReport = report;
 
                     for (const r of regions) {
-                      // 图片坐标 → 原图坐标
+                      // 图片坐标（Animated.View 空间） → 原图像素坐标
+                      const toOrigX = (vx: number) => Math.round(((vx - offsetX) / scaleFactor));
+                      const toOrigY = (vy: number) => Math.round(((vy - offsetY) / scaleFactor));
                       const region = {
-                        left: Math.max(0, Math.round(r.x * ratio)),
-                        top: Math.max(0, Math.round(r.y * ratio)),
-                        right: Math.min(origSize, Math.round((r.x + r.w) * ratio)),
-                        bottom: Math.min(origSize, Math.round((r.y + r.h) * ratio)),
+                        left: Math.max(0, toOrigX(r.x)),
+                        top: Math.max(0, toOrigY(r.y)),
+                        right: Math.min(origW, toOrigX(r.x + r.w)),
+                        bottom: Math.min(origH, toOrigY(r.y + r.h)),
                       };
                       if (region.right - region.left < 20 || region.bottom - region.top < 20) continue;
 

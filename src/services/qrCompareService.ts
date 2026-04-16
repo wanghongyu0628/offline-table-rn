@@ -13,6 +13,10 @@ export interface ImageCompareResult {
   totalQrCodes: number;
   matchedCount: number;
   unmatchedCount: number;
+  /** 原图像素宽度（用于框选坐标映射） */
+  imageWidth: number;
+  /** 原图像素高度（用于框选坐标映射） */
+  imageHeight: number;
 }
 
 export interface QrCompareItem {
@@ -100,9 +104,9 @@ export const runCompare = async (
       `扫描图片 ${i + 1}/${imageUris.length}...`,
     );
 
-    const scanResults = await scanImageForAllQrCodes(imageUri);
+    const scanFull = await scanImageForAllQrCodes(imageUri);
 
-    const compareItems: QrCompareItem[] = scanResults.map((qr) => {
+    const compareItems: QrCompareItem[] = scanFull.results.map((qr) => {
       const matchedDbCode = findMatch(qr.content, codeSet);
       if (matchedDbCode) {
         totalMatched++;
@@ -130,6 +134,8 @@ export const runCompare = async (
       totalQrCodes: compareItems.length,
       matchedCount: compareItems.filter((c) => c.matched).length,
       unmatchedCount: compareItems.filter((c) => !c.matched).length,
+      imageWidth: scanFull.imageWidth,
+      imageHeight: scanFull.imageHeight,
     });
   }
 
@@ -243,6 +249,8 @@ export const mergeRegionResults = async (
     totalQrCodes: mergedQrCodes.length,
     matchedCount: mergedQrCodes.filter((c) => c.matched).length,
     unmatchedCount: mergedQrCodes.filter((c) => !c.matched).length,
+    imageWidth: image.imageWidth,
+    imageHeight: image.imageHeight,
   };
 
   // 重新计算全局统计

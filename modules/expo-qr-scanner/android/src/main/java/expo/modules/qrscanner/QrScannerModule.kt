@@ -270,9 +270,152 @@ class QrScannerModule : Module() {
             "uniqueCount" to uniqueCount,
             "duplicates" to duplicates,
             "debug" to debugLogs,
+            "imageWidth" to origW,
+            "imageHeight" to origH,
           )
           promise.resolve(response)
         }
+      } catch (e: Exception) {
+        debugLogs.add("异常: ${e.message}")
+        promise.reject("SCAN_ERROR", debugLogs.joinToString(" | "), e)
+      }
+    }
+
+    // ── quickScan: 快速单码扫描（仅全图+灰度，找到即返回） ──
+    AsyncFunction("quickScan") { options: Map<String, Any>, promise: Promise ->
+      val debugLogs = mutableListOf<String>()
+
+      try {
+        val path = (options["path"] as? String)?.replace("file://", "")
+          ?: throw IllegalArgumentException("path is required")
+
+        val imgFile = File(path)
+        if (!imgFile.exists()) {
+          promise.reject("FILE_NOT_FOUND", "Image not found: $path", null)
+          return@AsyncFunction
+        }
+
+        // 加载原图信息
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, boundsOpts)
+        val origW = boundsOpts.outWidth
+        val origH = boundsOpts.outHeight
+        debugLogs.add("quickScan 原图: ${origW}x${origH}")
+
+        var sampleSize = 1
+        while (origW / sampleSize > 8192 || origH / sampleSize > 8192) {
+          sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val bitmap = BitmapFactory.decodeFile(path, decodeOpts)
+          ?: throw IllegalArgumentException("Cannot decode image")
+
+        val bmpW = bitmap.width
+        val bmpH = bitmap.height
+        val scaleX = origW.toFloat() / bmpW
+        val scaleY = origH.toFloat() / bmpH
+        debugLogs.add("bitmap: ${bmpW}x${bmpH}")
+
+        val scannerOpts = BarcodeScannerOptions.Builder()
+          .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+          .build()
+
+        // 最多尝试 2 个任务：原图 → 灰度
+        val tasks = mutableListOf<ScanTask>()
+        tasks.add(ScanTask("Full", bitmap, scaleX, scaleY, 0f, 0f))
+
+        try {
+          val gray = toGrayscale(bitmap)
+          tasks.add(ScanTask("Gray", gray, scaleX, scaleY, 0f, 0f))
+        } catch (_: Exception) {}
+
+        debugLogs.add("quickScan 共 ${tasks.size} 个任务")
+
+        val allResults = mutableListOf<MutableMap<String, Any?>>()
+        var taskIndex = 0
+
+        fun processNext() {
+          if (taskIndex >= tasks.size) {
+            // 所有任务完成
+            if (!bitmap.isRecycled) bitmap.recycle()
+            promise.resolve(mapOf<String, Any>(
+              "results" to allResults.toList(),
+              "uniqueCount" to allResults.size,
+              "duplicates" to emptyList<String>(),
+              "debug" to debugLogs,
+              "imageWidth" to origW,
+              "imageHeight" to origH,
+            ))
+            return
+          }
+
+          val task = tasks[taskIndex]
+          val image = InputImage.fromBitmap(task.bitmap, 0)
+          val scanner = BarcodeScanning.getClient(scannerOpts)
+
+          scanner.process(image)
+            .addOnSuccessListener { barcodes ->
+              try {
+                for (barcode in barcodes) {
+                  val value = barcode.displayValue ?: barcode.rawValue ?: continue
+                  if (value.isEmpty()) continue
+                  val bbox = barcode.boundingBox
+                  val resultMap = mutableMapOf<String, Any?>(
+                    "content" to value,
+                    "format" to "QR_CODE",
+                  )
+                  if (bbox != null) {
+                    resultMap["boundingBox"] = mapOf(
+                      "left" to (bbox.left * task.toOrigX + task.offX).toInt(),
+                      "top" to (bbox.top * task.toOrigY + task.offY).toInt(),
+                      "right" to (bbox.right * task.toOrigX + task.offX).toInt(),
+                      "bottom" to (bbox.bottom * task.toOrigY + task.offY).toInt(),
+                    )
+                  }
+                  allResults.add(resultMap)
+                }
+                debugLogs.add("[${taskIndex}] ${task.desc} => ${barcodes.size} 检测")
+              } catch (e: Exception) {
+                debugLogs.add("[${taskIndex}] ${task.desc} ERROR: ${e.message}")
+              } finally {
+                scanner.close()
+              }
+
+              // 回收非原始位图
+              if (task.bitmap !== bitmap && !task.bitmap.isRecycled) {
+                task.bitmap.recycle()
+              }
+
+              // 找到结果即提前返回，不再扫描后续任务
+              if (allResults.isNotEmpty()) {
+                debugLogs.add("quickScan 提前返回: 第 ${taskIndex} 个任务即找到结果")
+                if (!bitmap.isRecycled) bitmap.recycle()
+                promise.resolve(mapOf<String, Any>(
+                  "results" to allResults.toList(),
+                  "uniqueCount" to allResults.size,
+                  "duplicates" to emptyList<String>(),
+                  "debug" to debugLogs,
+                  "imageWidth" to origW,
+                  "imageHeight" to origH,
+                ))
+              } else {
+                taskIndex++
+                processNext()
+              }
+            }
+            .addOnFailureListener { e ->
+              debugLogs.add("[${taskIndex}] ${task.desc} FAIL: ${e.message}")
+              scanner.close()
+              if (task.bitmap !== bitmap && !task.bitmap.isRecycled) {
+                task.bitmap.recycle()
+              }
+              taskIndex++
+              processNext()
+            }
+        }
+
+        processNext()
       } catch (e: Exception) {
         debugLogs.add("异常: ${e.message}")
         promise.reject("SCAN_ERROR", debugLogs.joinToString(" | "), e)
@@ -354,23 +497,23 @@ class QrScannerModule : Module() {
         val tasks = mutableListOf<ScanTask>()
         tasks.add(ScanTask("Up4x", up, toOrigX, toOrigY, offX, offY))
         try {
-          val brightened = gammaCorrect(up, 0.35f)
-          tasks.add(ScanTask("Gamma", brightened, toOrigX, toOrigY, offX, offY))
-        } catch (e: Exception) {
-          debugLogs.add("Gamma失败: ${e.message}")
-        }
-        try {
           val bin = toBinary(up)
           tasks.add(ScanTask("Binary", bin, toOrigX, toOrigY, offX, offY))
         } catch (e: Exception) {
           debugLogs.add("Binary失败: ${e.message}")
         }
+        // Gamma 只算一次，复用于 Gamma 和 GammaBinary
         try {
           val brightened = gammaCorrect(up, 0.35f)
-          val binBright = toBinary(brightened)
-          tasks.add(ScanTask("GammaBinary", binBright, toOrigX, toOrigY, offX, offY))
+          tasks.add(ScanTask("Gamma", brightened, toOrigX, toOrigY, offX, offY))
+          try {
+            val binBright = toBinary(brightened)
+            tasks.add(ScanTask("GammaBinary", binBright, toOrigX, toOrigY, offX, offY))
+          } catch (e: Exception) {
+            debugLogs.add("GammaBinary失败: ${e.message}")
+          }
         } catch (e: Exception) {
-          debugLogs.add("GammaBinary失败: ${e.message}")
+          debugLogs.add("Gamma失败: ${e.message}")
         }
 
         debugLogs.add("共 ${tasks.size} 个扫描任务")
@@ -446,6 +589,8 @@ class QrScannerModule : Module() {
             "results" to results,
             "uniqueCount" to contentCounts.size,
             "debug" to debugLogs,
+            "imageWidth" to origW,
+            "imageHeight" to origH,
           ))
         }
       } catch (e: Exception) {
