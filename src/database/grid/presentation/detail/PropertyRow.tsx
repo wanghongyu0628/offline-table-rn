@@ -29,6 +29,7 @@ import { ensureMediaDir } from '@/services/storageService';
 import { scanImageForQrCode } from '@/services/qrScanService';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
+import { ZoomableImage } from '@/components/ZoomableImage';
 
 interface Props {
   rowId: string;
@@ -173,7 +174,7 @@ export const PropertyRow = React.memo(({ rowId, field, value, onUpdate }: Props)
           </CellContainer>
           {/* 全屏图片预览 + 下载 */}
           <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
-            <View className="flex-1 bg-black justify-center items-center">
+            <View className="flex-1 bg-black">
               <View className="absolute top-[50px] right-4 z-10 flex-row gap-3">
                 <TouchableOpacity className="w-11 h-11 items-center justify-center" onPress={async () => {
                   if (!previewUrl) return;
@@ -189,7 +190,7 @@ export const PropertyRow = React.memo(({ rowId, field, value, onUpdate }: Props)
                 </TouchableOpacity>
               </View>
               {previewUrl && (
-                <Image source={{ uri: previewUrl }} className="w-full h-full" resizeMode="contain" />
+                <ZoomableImage uri={previewUrl} />
               )}
             </View>
           </Modal>
@@ -776,7 +777,7 @@ export const MediaEditor: React.FC<{
 
       {/* 图片预览 + 下载 */}
       <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
-        <View className="flex-1 bg-black justify-center items-center">
+        <View className="flex-1 bg-black">
           <View className="absolute top-[50px] right-4 z-10 flex-row gap-3">
             <TouchableOpacity className="w-11 h-11 items-center justify-center" onPress={handleDownload}>
               <Ionicons name="download-outline" size={24} color="#fff" />
@@ -786,7 +787,7 @@ export const MediaEditor: React.FC<{
             </TouchableOpacity>
           </View>
           {previewUrl && (
-            <Image source={{ uri: previewUrl }} className="w-full h-full" resizeMode="contain" />
+            <ZoomableImage uri={previewUrl} />
           )}
         </View>
       </Modal>

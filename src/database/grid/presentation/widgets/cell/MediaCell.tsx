@@ -1,11 +1,12 @@
 // 媒体单元格 - 对应 AppFlowy GridMediaCellSkin
-// 支持图片缩略图展示 + 点击查看大图（Modal 全屏预览）
+// 支持图片缩略图展示 + 点击查看大图（Modal 全屏预览，双指缩放 + 双击放大）
 import React, { useState } from 'react';
 import { View, Text, Image, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
 import { CellData } from './types';
 import { MediaFile } from '@/types/database';
+import { ZoomableImage } from '@/components/ZoomableImage';
 
 interface Props {
   data: CellData;
@@ -60,7 +61,7 @@ export const MediaCell = React.memo<Props>(({ data }) => {
         )}
       </View>
 
-      {/* 全屏图片预览 + 下载 */}
+      {/* 全屏图片预览 + 下载，ZoomableImage 内部自带 GestureHandlerRootView */}
       <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
         <View style={s.previewOverlay}>
           <View style={s.previewActions}>
@@ -71,9 +72,7 @@ export const MediaCell = React.memo<Props>(({ data }) => {
               <Ionicons name="close" size={28} color="#fff" />
             </TouchableOpacity>
           </View>
-          {previewUrl && (
-            <Image source={{ uri: previewUrl }} style={s.previewImage} resizeMode="contain" />
-          )}
+          {previewUrl && <ZoomableImage uri={previewUrl} />}
         </View>
       </Modal>
     </>
@@ -84,8 +83,6 @@ const s = StyleSheet.create({
   previewOverlay: {
     flex: 1,
     backgroundColor: '#000',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   previewActions: {
     position: 'absolute',
@@ -100,9 +97,5 @@ const s = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  previewImage: {
-    width: '100%',
-    height: '100%',
   },
 });
