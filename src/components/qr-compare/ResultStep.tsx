@@ -1,5 +1,5 @@
 // 步骤4: 结果展示 — 统计面板 + 标注图片预览 + 未匹配列表 + 导出
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,11 +17,9 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
   runOnJS,
 } from 'react-native-reanimated';
 import * as Sharing from 'expo-sharing';
-import * as Clipboard from 'expo-clipboard';
 import { CompareReport, ImageCompareResult, mergeRegionResults } from '@/services/qrCompareService';
 import { scanImageRegion } from '@/services/qrScanService';
 import { QrScanResult } from '@/services/qrScanService';
@@ -119,18 +117,26 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
   const [selecting, setSelecting] = useState(false);
   const [drawMode, setDrawMode] = useState(false);
   const [regions, setRegions] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
-  const [curRect, setCurRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [scanning, setScanning] = useState(false);
-
-  // curRect 的 ref 镜像，避免 onTouchEnd 闭包读到 stale state
-  const curRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
 
   // 缩放/拖动 — Reanimated shared values（60fps，不触发 React 重渲染）
   const selZoom = useSharedValue(1);
+  const savedZoom = useSharedValue(1);
   const selPanX = useSharedValue(0);
   const selPanY = useSharedValue(0);
+  const savedPanX = useSharedValue(0);
+  const savedPanY = useSharedValue(0);
+
+  // 画框 — Reanimated shared values（实时矩形，不触发 React setState）
+  const drawStartX = useSharedValue(0);
+  const drawStartY = useSharedValue(0);
+  const drawCurX = useSharedValue(0);
+  const drawCurY = useSharedValue(0);
+  const isDrawing = useSharedValue(false);
 
   const selAnimStyle = useAnimatedStyle(() => ({
+    width: '100%' as const,
+    height: '100%' as const,
     transform: [
       { translateX: selPanX.value },
       { translateY: selPanY.value },
@@ -138,11 +144,111 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
     ],
   }));
 
-  // 手势追踪 refs
-  const gestureRef = useRef<'none' | 'draw' | 'pan' | 'pinch'>('none');
-  const drawStartRef = useRef<{ x: number; y: number } | null>(null);
-  const panStartRef = useRef<{ sx: number; sy: number; px: number; py: number } | null>(null);
-  const pinchRef = useRef<{ startDist: number; startZoom: number } | null>(null);
+  // 画框矩形的实时样式（跟随手指，60fps）
+  const drawRectStyle = useAnimatedStyle(() => {
+    if (!isDrawing.value) {
+      return { width: 0, height: 0, opacity: 0 };
+    }
+    const x = Math.min(drawStartX.value, drawCurX.value);
+    const y = Math.min(drawStartY.value, drawCurY.value);
+    const w = Math.abs(drawCurX.value - drawStartX.value);
+    const h = Math.abs(drawCurY.value - drawStartY.value);
+    return {
+      position: 'absolute' as const,
+      left: x,
+      top: y,
+      width: w,
+      height: h,
+      opacity: 1,
+    };
+  });
+
+  // 十字辅助线样式（画框模式下跟随手指）
+  const crosshairHStyle = useAnimatedStyle(() => {
+    if (!isDrawing.value) return { opacity: 0 };
+    return { opacity: 0.6, top: drawCurY.value };
+  });
+  const crosshairVStyle = useAnimatedStyle(() => {
+    if (!isDrawing.value) return { opacity: 0 };
+    return { opacity: 0.6, left: drawCurX.value };
+  });
+
+  // drawMode 的 shared value 镜像，供 worklet 读取
+  const isDrawMode = useSharedValue(false);
+  const toggleDrawMode = useCallback((val: boolean) => {
+    isDrawMode.value = val;
+    setDrawMode(val);
+  }, []);
+
+  // 添加已确认框（供 runOnJS 调用）
+  const addRegion = useCallback((region: { x: number; y: number; w: number; h: number }) => {
+    setRegions((prev) => [...prev, region]);
+  }, []);
+
+  // ── 手势定义 ──
+  // 缩放手势（始终可用）
+  const pinchGesture = Gesture.Pinch()
+    .onStart(() => { savedZoom.value = selZoom.value; })
+    .onUpdate((e) => {
+      selZoom.value = Math.min(Math.max(savedZoom.value * e.scale, 0.5), 6);
+    })
+    .onEnd(() => {
+      if (selZoom.value < 0.5) {
+        selZoom.value = withSpring(0.5);
+      }
+    });
+
+  // 单指手势：drawMode 时画框，否则平移
+  const singleFingerGesture = Gesture.Pan()
+    .minPointers(1)
+    .maxPointers(1)
+    .onStart((e) => {
+      if (isDrawMode.value) {
+        drawStartX.value = e.x;
+        drawStartY.value = e.y;
+        drawCurX.value = e.x;
+        drawCurY.value = e.y;
+        isDrawing.value = true;
+      } else {
+        savedPanX.value = selPanX.value;
+        savedPanY.value = selPanY.value;
+      }
+    })
+    .onUpdate((e) => {
+      if (isDrawMode.value) {
+        drawCurX.value = e.x;
+        drawCurY.value = e.y;
+      } else {
+        selPanX.value = savedPanX.value + e.translationX;
+        selPanY.value = savedPanY.value + e.translationY;
+      }
+    })
+    .onEnd((e) => {
+      if (isDrawMode.value) {
+        isDrawing.value = false;
+        const sx = Math.min(drawStartX.value, drawCurX.value);
+        const sy = Math.min(drawStartY.value, drawCurY.value);
+        const sw = Math.abs(drawCurX.value - drawStartX.value);
+        const sh = Math.abs(drawCurY.value - drawStartY.value);
+        if (sw > 10 && sh > 10) {
+          // 立即将屏幕坐标转换为图片视图本地坐标（锁定当前 zoom/pan）
+          // RN scale 以视图中心为原点：screenX = (localX - cx) * zoom + cx + panX
+          const zoom = selZoom.value;
+          const panX = selPanX.value;
+          const panY = selPanY.value;
+          const cx = SCREEN_WIDTH / 2;
+          const cy = SCREEN_WIDTH / 2;
+          const lx = (sx - cx - panX) / zoom + cx;
+          const ly = (sy - cy - panY) / zoom + cy;
+          const lw = sw / zoom;
+          const lh = sh / zoom;
+          runOnJS(addRegion)({ x: lx, y: ly, w: lw, h: lh });
+        }
+      }
+    });
+
+  // 缩放 + 单指（画框/平移）同时工作
+  const activeGesture = Gesture.Simultaneous(pinchGesture, singleFingerGesture);
 
   const currentImage = report.images[selectedImageIndex];
 
@@ -229,9 +335,8 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
                     style={s.selectRegionBtn}
                     onPress={() => {
                       setSelecting(true);
-                      setDrawMode(false);
+                      toggleDrawMode(false);
                       setRegions([]);
-                      setCurRect(null);
                       selZoom.value = 1;
                       selPanX.value = 0;
                       selPanY.value = 0;
@@ -419,7 +524,7 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
 
       {/* 手动框选 Modal */}
       <Modal visible={selecting} transparent animationType="fade" onRequestClose={() => setSelecting(false)}>
-        <View style={s.selectOverlay}>
+        <GestureHandlerRootView style={s.selectOverlay}>
           {/* 关闭按钮 */}
           <TouchableOpacity
             style={s.selCloseBtn}
@@ -429,102 +534,37 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
             <Ionicons name="close" size={28} color="#fff" />
           </TouchableOpacity>
 
-          {/* 图片区域：触摸事件统一处理缩放/拖动/画框 */}
-          <View
-            style={s.selectImageContainer}
-            onTouchStart={(e) => {
-              const touches = e.nativeEvent.touches;
-              if (touches.length >= 2) {
-                gestureRef.current = 'pinch';
-                const dx = touches[1].pageX - touches[0].pageX;
-                const dy = touches[1].pageY - touches[0].pageY;
-                pinchRef.current = {
-                  startDist: Math.sqrt(dx * dx + dy * dy),
-                  startZoom: selZoom.value,
-                };
-              } else if (drawMode) {
-                gestureRef.current = 'draw';
-                const { locationX, locationY } = e.nativeEvent;
-                drawStartRef.current = { x: locationX, y: locationY };
-                setCurRect(null);
-              } else {
-                gestureRef.current = 'pan';
-                const { locationX, locationY } = e.nativeEvent;
-                panStartRef.current = { sx: locationX, sy: locationY, px: selPanX.value, py: selPanY.value };
-              }
-            }}
-            onTouchMove={(e) => {
-              const g = gestureRef.current;
-              const touches = e.nativeEvent.touches;
+          {/* 图片区域：RNGH 手势驱动 */}
+          <View style={s.selectImageContainer}>
+            <GestureDetector gesture={activeGesture}>
+              <Animated.View style={{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }} collapsable={false}>
+                {/* 图片（缩放/平移变换直接应用） */}
+                <Animated.View style={selAnimStyle}>
+                  <Image
+                    source={{ uri: currentImage?.annotatedUri || currentImage?.imageUri }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="contain"
+                  />
+                  {/* 已确认的框（图片视图本地坐标，随缩放/平移一起变换） */}
+                  {regions.map((r, i) => (
+                    <View
+                      key={`r-${i}`}
+                      style={[s.selRectFinal, { left: r.x, top: r.y, width: r.w, height: r.h }]}
+                      pointerEvents="none"
+                    >
+                      <Text style={s.selRectLabel}>{i + 1}</Text>
+                    </View>
+                  ))}
+                </Animated.View>
 
-              if (g === 'pinch' && pinchRef.current && touches.length >= 2) {
-                const dx = touches[1].pageX - touches[0].pageX;
-                const dy = touches[1].pageY - touches[0].pageY;
-                const dist = Math.sqrt(dx * dx + dy * dy);
-                selZoom.value = Math.min(Math.max(
-                  pinchRef.current.startZoom * (dist / pinchRef.current.startDist), 1), 5);
-              } else if (g === 'draw' && drawStartRef.current && touches.length === 1) {
-                const start = drawStartRef.current;
-                const { locationX, locationY } = e.nativeEvent;
-                const rect = {
-                  x: Math.min(start.x, locationX),
-                  y: Math.min(start.y, locationY),
-                  w: Math.abs(locationX - start.x),
-                  h: Math.abs(locationY - start.y),
-                };
-                curRectRef.current = rect;
-                setCurRect(rect);
-              } else if (g === 'pan' && panStartRef.current && touches.length === 1) {
-                const { locationX, locationY } = e.nativeEvent;
-                const s = panStartRef.current;
-                selPanX.value = s.px + (locationX - s.sx);
-                selPanY.value = s.py + (locationY - s.sy);
-              }
-            }}
-            onTouchEnd={() => {
-              const rect = curRectRef.current;
-              if (gestureRef.current === 'draw' && rect && rect.w > 10 && rect.h > 10) {
-                const ix = (rect.x - selPanX.value) / selZoom.value;
-                const iy = (rect.y - selPanY.value) / selZoom.value;
-                const iw = rect.w / selZoom.value;
-                const ih = rect.h / selZoom.value;
-                setRegions((prev) => [...prev, { x: ix, y: iy, w: iw, h: ih }]);
-              }
-              curRectRef.current = null;
-              setCurRect(null);
-              gestureRef.current = 'none';
-              drawStartRef.current = null;
-            }}
-            collapsable={false}
-          >
-            {/* 图片 + 已画矩形（Animated 驱动，60fps） */}
-            <Animated.View pointerEvents="none" style={[{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }, selAnimStyle]}>
-              <Image
-                source={{ uri: currentImage?.annotatedUri || currentImage?.imageUri }}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="contain"
-              />
-              {/* 已确认的框（图片坐标系） */}
-              {regions.map((r, i) => (
-                <View
-                  key={`r-${i}`}
-                  style={[s.selRectFinal, { left: r.x, top: r.y, width: r.w, height: r.h }]}
-                  pointerEvents="none"
-                >
-                  <Text style={s.selRectLabel}>{i + 1}</Text>
-                </View>
-              ))}
-            </Animated.View>
-            {/* 当前正在画的框（屏幕坐标系） */}
-            {curRect && curRect.w > 5 && curRect.h > 5 && (
-              <View
-                style={[
-                  s.selRectOverlay,
-                  { left: curRect.x, top: curRect.y, width: curRect.w, height: curRect.h },
-                ]}
-                pointerEvents="none"
-              />
-            )}
+                {/* 当前正在画的框（屏幕坐标空间，由 drawRectStyle 驱动） */}
+                <Animated.View pointerEvents="none" style={[s.selRectOverlay, drawRectStyle]} />
+
+                {/* 十字辅助线（画框时显示） */}
+                <Animated.View pointerEvents="none" style={[s.crosshairH, crosshairHStyle]} />
+                <Animated.View pointerEvents="none" style={[s.crosshairV, crosshairVStyle]} />
+              </Animated.View>
+            </GestureDetector>
           </View>
 
           {/* 底部浮动工具栏 */}
@@ -532,7 +572,7 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
             <View style={s.selToolbar}>
               <TouchableOpacity
                 style={[s.selToolBtn, drawMode && s.selToolBtnActive]}
-                onPress={() => setDrawMode(!drawMode)}
+                onPress={() => toggleDrawMode(!drawMode)}
                 activeOpacity={0.7}
               >
                 <Ionicons name={drawMode ? 'create' : 'create-outline'} size={20} color={drawMode ? '#fff' : '#007AFF'} />
@@ -553,17 +593,16 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
               <TouchableOpacity
                 style={[s.selToolBtn, s.selScanBtn, regions.length === 0 && { opacity: 0.4 }]}
                 onPress={async () => {
-                  if (regions.length === 0 || !currentImage) return;
+                  if (!currentImage) return;
+                  if (regions.length === 0) return;
                   setScanning(true);
                   try {
                     const origW = currentImage.imageWidth || 3072;
                     const origH = currentImage.imageHeight || 3072;
-                    // resizeMode="contain" 在正方形容器中的实际映射
                     const containerSize = SCREEN_WIDTH;
                     const scaleFactor = Math.min(containerSize / origW, containerSize / origH);
                     const displayW = origW * scaleFactor;
                     const displayH = origH * scaleFactor;
-                    // contain 居中后的 letterbox 偏移
                     const offsetX = (containerSize - displayW) / 2;
                     const offsetY = (containerSize - displayH) / 2;
 
@@ -571,16 +610,21 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
                     let updatedReport = report;
 
                     for (const r of regions) {
-                      // 图片坐标（Animated.View 空间） → 原图像素坐标
-                      const toOrigX = (vx: number) => Math.round(((vx - offsetX) / scaleFactor));
-                      const toOrigY = (vy: number) => Math.round(((vy - offsetY) / scaleFactor));
+                      // regions 已是图片视图本地坐标（onEnd 时已做 zoom/pan 反转）
+                      // 直接做 contain letterbox → 原图像素映射
+                      const toOrigX = (vx: number) => Math.round((vx - offsetX) / scaleFactor);
+                      const toOrigY = (vy: number) => Math.round((vy - offsetY) / scaleFactor);
                       const region = {
                         left: Math.max(0, toOrigX(r.x)),
                         top: Math.max(0, toOrigY(r.y)),
                         right: Math.min(origW, toOrigX(r.x + r.w)),
                         bottom: Math.min(origH, toOrigY(r.y + r.h)),
                       };
-                      if (region.right - region.left < 20 || region.bottom - region.top < 20) continue;
+
+                      if (region.right - region.left < 20 || region.bottom - region.top < 20) {
+                        console.warn('[框选] 区域太小，跳过:', region);
+                        continue;
+                      }
 
                       const newQrCodes = await scanImageRegion(currentImage.imageUri, region);
                       if (newQrCodes.length > 0) {
@@ -613,7 +657,7 @@ export const ResultStep: React.FC<Props> = ({ report, dbCodeSet, onBack, onResel
               <Text style={s.selScanningText}>正在扫描 {regions.length} 个区域...</Text>
             </View>
           )}
-        </View>
+        </GestureHandlerRootView>
       </Modal>
     </View>
   );
@@ -964,6 +1008,23 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.8)',
     paddingHorizontal: 4,
     borderRadius: 4,
+  },
+  // 十字辅助线
+  crosshairH: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+    opacity: 0,
+  },
+  crosshairV: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 1,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+    opacity: 0,
   },
   // 底部浮动工具栏
   selToolbar: {
