@@ -9,6 +9,7 @@ type ZipExtractorType = {
   copyFileToExternal(srcUri: string, destPath: string): Promise<string>;
   deleteDir(dirPath: string): Promise<boolean>;
   extractZip(zipPath: string, destDir: string): Promise<number>;
+  createZip(sourceDirPath: string, destZipPath: string): Promise<number>;
 };
 
 // Android 原生模块；iOS 或未安装时为 null
@@ -63,5 +64,11 @@ export const ZipExtractor = {
   async extractZip(zipPath: string, destDir: string): Promise<number> {
     if (!NativeModule) throw new Error('ExpoZipExtractor native module not available');
     return NativeModule.extractZip(zipPath, destDir);
+  },
+
+  /** 流式创建 ZIP：遍历源目录所有文件逐个写入 ZIP，不加载到 JS 内存，返回文件数量 */
+  async createZip(sourceDirPath: string, destZipPath: string): Promise<number> {
+    if (!NativeModule) throw new Error('ExpoZipExtractor native module not available');
+    return NativeModule.createZip(sourceDirPath, destZipPath);
   },
 };

@@ -42,6 +42,7 @@ interface GridStore {
   deleteGrid: (gridId: string) => Promise<void>;
   renameGrid: (gridId: string, name: string) => Promise<void>;
   openGrid: (gridId: string) => Promise<void>;
+  reloadAllData: () => Promise<void>;
 
   // 收藏 / 回收站 actions
   toggleFavorite: (gridId: string) => void;
@@ -114,6 +115,23 @@ export const useGridStore = create<GridStore>((set, get) => ({
     } catch (error) {
       console.error('加载 grids 失败:', error);
     }
+  },
+
+  // 备份恢复后：清空内存 → 重新初始化数据库 → 重新加载 Grid 列表
+  reloadAllData: async () => {
+    set({
+      grids: [],
+      currentGridId: null,
+      fields: [],
+      rows: [],
+      viewName: '',
+      selectedCell: null,
+      sorts: [],
+      filters: [],
+    });
+    await db.initDatabase();
+    const grids = await db.getAllGrids();
+    set({ grids });
   },
 
   createGrid: async (name: string, icon?: string) => {

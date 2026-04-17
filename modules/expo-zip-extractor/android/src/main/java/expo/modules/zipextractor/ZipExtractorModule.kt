@@ -7,10 +7,13 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
 
 /**
  * 流式 ZIP 解压 + 外部存储文件操作
@@ -120,6 +123,49 @@ class ZipExtractorModule : Module() {
         promise.resolve(entryCount)
       } catch (e: Exception) {
         promise.reject("ZIP_EXTRACT_ERROR", e.message ?: "Unknown error", e)
+      }
+    }
+
+    /**
+     * 流式创建 ZIP：遍历 sourceDir 下所有文件，逐个从磁盘读取写入 ZIP。
+     * 不会将所有文件加载到内存，适合大量/大文件场景。
+     *
+     * 返回值：打包的文件数量
+     */
+    AsyncFunction("createZip") { sourceDirPath: String, destZipPath: String, promise: Promise ->
+      try {
+        val sourceDir = File(sourceDirPath)
+        val destZip = File(destZipPath)
+        destZip.parentFile?.mkdirs()
+
+        var fileCount = 0
+        val buffer = ByteArray(8192)
+
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(destZip))).use { zos ->
+          fun walk(dir: File, basePath: String) {
+            val children = dir.listFiles() ?: return
+            for (child in children) {
+              val entryPath = if (basePath.isEmpty()) child.name else "$basePath/${child.name}"
+              if (child.isDirectory) {
+                walk(child, entryPath)
+              } else {
+                zos.putNextEntry(ZipEntry(entryPath))
+                FileInputStream(child).use { fis ->
+                  var len: Int
+                  while (fis.read(buffer).also { len = it } > 0) {
+                    zos.write(buffer, 0, len)
+                  }
+                }
+                zos.closeEntry()
+                fileCount++
+              }
+            }
+          }
+          walk(sourceDir, "")
+        }
+        promise.resolve(fileCount)
+      } catch (e: Exception) {
+        promise.reject("ZIP_CREATE_ERROR", e.message ?: "Unknown error", e)
       }
     }
   }

@@ -20,6 +20,23 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
   return dbInstance;
 };
 
+// 关闭数据库连接（备份恢复时需要，用于释放文件锁）
+export const closeDatabase = async (): Promise<void> => {
+  if (dbInstance) {
+    await dbInstance.closeAsync();
+    dbInstance = null;
+    dbInitPromise = null;
+  }
+};
+
+// 获取数据库文件路径（用于备份恢复的文件操作，确保返回 file:// URI）
+export const getDatabasePath = (): string => {
+  const dir = SQLite.defaultDatabaseDirectory;
+  // expo-sqlite 的 defaultDatabaseDirectory 可能是原生路径（缺少 file:// 前缀）
+  const basePath = dir.startsWith('file://') ? dir : `file://${dir.startsWith('/') ? '' : '/'}${dir}`;
+  return `${basePath}/${DB_NAME}`;
+};
+
 // 初始化数据库表
 export const initDatabase = async () => {
   const db = await getDatabase();

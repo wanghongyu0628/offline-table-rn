@@ -10,6 +10,7 @@ import { HomeTabBar } from '@/components/home/HomeTabBar';
 import { GridCard } from '@/components/home/GridCard';
 import { CustomTabBar } from '@/components/home/CustomTabBar';
 import { CreateGridModal } from '@/components/home/CreateGridModal';
+import { BackupRestoreModal } from '@/components/BackupRestoreModal';
 import { getTotalStorageInfo, getAllGridsStorageInfo, formatFileSize, StorageInfo, getMediaDir } from '@/services/storageService';
 
 type TabKey = 'home' | 'search' | 'tools';
@@ -25,12 +26,20 @@ const TOOLS = [
     color: '#007AFF',
     route: '/qr-compare' as const,
   },
+  {
+    id: 'backup-restore',
+    title: '数据备份与恢复',
+    desc: '备份所有数据到文件，或从备份文件恢复数据（防止卸载丢失）',
+    icon: 'cloud-download-outline' as const,
+    color: '#FF9500',
+  },
 ];
 
 export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [homeSubTab, setHomeSubTab] = useState<HomeSubTab>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showBackupModal, setShowBackupModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
   const [gridStorageMap, setGridStorageMap] = useState<Map<string, StorageInfo>>(new Map());
@@ -162,7 +171,13 @@ export default function HomeScreen() {
       renderItem={({ item: tool }) => (
         <TouchableOpacity
           style={s.toolCard}
-          onPress={() => router.push(tool.route)}
+          onPress={() => {
+            if (tool.route) {
+              router.push(tool.route);
+            } else if (tool.id === 'backup-restore') {
+              setShowBackupModal(true);
+            }
+          }}
           activeOpacity={0.7}
         >
           <View style={[s.toolIcon, { backgroundColor: `${tool.color}15` }]}>
@@ -225,6 +240,10 @@ export default function HomeScreen() {
         visible={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onCreate={handleCreate}
+      />
+      <BackupRestoreModal
+        visible={showBackupModal}
+        onClose={() => setShowBackupModal(false)}
       />
     </SafeAreaView>
   );
