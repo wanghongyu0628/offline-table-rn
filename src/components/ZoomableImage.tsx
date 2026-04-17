@@ -10,7 +10,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-const SCREEN_WIDTH = Dimensions.get('screen').width;
+const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('screen');
 
 interface Props {
   uri: string;
@@ -99,7 +99,7 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   image: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_WIDTH,
+    width: SCREEN_W,
+    height: SCREEN_H,
   },
 });
