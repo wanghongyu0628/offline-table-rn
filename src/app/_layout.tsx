@@ -9,7 +9,7 @@ import { checkApkUpdate, downloadApk, installApk } from '@/services/apkUpdateSer
 function useAutoUpdate() {
   useEffect(() => {
     console.log('[Update] __DEV__:', __DEV__, 'platform:', Platform.OS);
-    if (__DEV__ || Platform.OS === 'web') return;
+    if (Platform.OS === 'web') return;
 
     const check = async () => {
       // 1. 优先检查 APK 更新（从远程 JSON 拉取）

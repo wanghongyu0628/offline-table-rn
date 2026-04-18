@@ -1,6 +1,7 @@
 // 首页 — AppFlowy 风格底部导航 + Tab 切换
 import React, { useEffect, useState } from 'react';
 import { FlatList, Text, TextInput, TouchableOpacity, View, StyleSheet, Alert } from 'react-native';
+import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -12,6 +13,7 @@ import { CustomTabBar } from '@/components/home/CustomTabBar';
 import { CreateGridModal } from '@/components/home/CreateGridModal';
 import { BackupRestoreModal } from '@/components/BackupRestoreModal';
 import { getTotalStorageInfo, getAllGridsStorageInfo, formatFileSize, StorageInfo, getMediaDir } from '@/services/storageService';
+import { checkApkUpdate, downloadApk, installApk } from '@/services/apkUpdateService';
 
 type TabKey = 'home' | 'search' | 'tools';
 type HomeSubTab = 'all' | 'recent' | 'saved';
@@ -32,6 +34,13 @@ const TOOLS = [
     desc: '备份所有数据到文件，或从备份文件恢复数据（防止卸载丢失）',
     icon: 'cloud-download-outline' as const,
     color: '#FF9500',
+  },
+  {
+    id: 'check-update',
+    title: '检查更新',
+    desc: `当前版本 ${Constants.expoConfig?.version ?? '?'} — 检查是否有新版本`,
+    icon: 'refresh-circle-outline' as const,
+    color: '#34C759',
   },
 ];
 
@@ -171,11 +180,39 @@ export default function HomeScreen() {
       renderItem={({ item: tool }) => (
         <TouchableOpacity
           style={s.toolCard}
-          onPress={() => {
+          onPress={async () => {
             if (tool.route) {
               router.push(tool.route);
             } else if (tool.id === 'backup-restore') {
               setShowBackupModal(true);
+            } else if (tool.id === 'check-update') {
+              try {
+                const info = await checkApkUpdate();
+                if (info.hasUpdate) {
+                  Alert.alert(
+                    '发现新版本',
+                    info.note || `新版本 ${info.version} 可供下载。`,
+                    [
+                      { text: '稍后', style: 'cancel' },
+                      {
+                        text: '立即更新',
+                        onPress: async () => {
+                          try {
+                            const fileUri = await downloadApk(info.url);
+                            await installApk(fileUri);
+                          } catch (e) {
+                            Alert.alert('更新失败', '下载或安装过程中出错，请稍后重试。');
+                          }
+                        },
+                      },
+                    ]
+                  );
+                } else {
+                  Alert.alert('已是最新版本', `当前版本已是最新，无需更新。`);
+                }
+              } catch {
+                Alert.alert('检查失败', '无法连接更新服务器，请检查网络后重试。');
+              }
             }
           }}
           activeOpacity={0.7}
