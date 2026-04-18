@@ -487,7 +487,7 @@ export const MobileGridPage: React.FC<Props> = ({
           scrollEnabled={!headerDragActive}
           removeClippedSubviews={true}
         >
-          <DraggableGridHeader visibleFields={visibleFields} onDragStateChange={setHeaderDragActive} />
+          <DraggableGridHeader visibleFields={visibleFields} onDragStateChange={setHeaderDragActive} headerScrollRef={headerScrollRef} contentScrollRef={contentScrollRef} savedScrollX={savedScrollX} />
         </Animated.ScrollView>
 
         {/* Row 4: 内容区 — 垂直滚动（虚拟化）+ 水平滚动（同步表头） */}

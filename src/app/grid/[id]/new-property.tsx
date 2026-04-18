@@ -19,6 +19,8 @@ export default function NewPropertyScreen() {
 
   const handleSave = (data: PropertySaveData) => {
     const fields = useGridStore.getState().fields;
+    // createField 内部会生成 field_${Date.now()}，这里用同样的规则预估 ID
+    const newFieldId = `field_${Date.now()}`;
     createField(data.name, data.type, {
       numberFormat: data.numberFormat,
       dateFormat: data.dateFormat,
@@ -27,13 +29,20 @@ export default function NewPropertyScreen() {
       options: data.options,
     });
 
-    // 插入到指定位置
+    // 插入到指定位置（按 ID 定位）
     if (referenceFieldId && insertDirection) {
-      const currentIndex = fields.findIndex((f) => f.id === referenceFieldId);
-      if (currentIndex >= 0) {
-        const targetIndex = insertDirection === 'left' ? currentIndex : currentIndex + 1;
-        const fromIndex = fields.length; // createField 追加到末尾
-        setTimeout(() => reorderField(fromIndex, targetIndex), 100);
+      const refIndex = fields.findIndex((f) => f.id === referenceFieldId);
+      if (refIndex >= 0) {
+        // 插到 referenceField 左边：目标就是 referenceField
+        // 插到 referenceField 右边：目标是 referenceField 的下一个字段
+        if (insertDirection === 'left') {
+          setTimeout(() => reorderField(newFieldId, referenceFieldId), 100);
+        } else {
+          const nextField = fields[refIndex + 1];
+          if (nextField) {
+            setTimeout(() => reorderField(newFieldId, nextField.id), 100);
+          }
+        }
       }
     }
 

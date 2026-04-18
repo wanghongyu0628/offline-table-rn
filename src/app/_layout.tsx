@@ -12,8 +12,8 @@ function useAutoUpdate() {
     if (__DEV__ || Platform.OS === 'web') return;
 
     const check = async () => {
-      // 1. 优先检查 APK 更新（原生代码变更）
-      const apkInfo = checkApkUpdate();
+      // 1. 优先检查 APK 更新（从远程 JSON 拉取）
+      const apkInfo = await checkApkUpdate();
       console.log('[Update] APK 检查:', JSON.stringify(apkInfo));
       if (apkInfo.hasUpdate) {
         showApkUpdateDialog(apkInfo.url, apkInfo.note);

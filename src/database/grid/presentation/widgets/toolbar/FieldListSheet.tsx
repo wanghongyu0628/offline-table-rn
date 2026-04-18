@@ -60,8 +60,8 @@ export const FieldListSheet: React.FC<Props> = ({ visible, onClose }) => {
     });
   }, [gridId, onClose]);
 
-  const handleReorder = useCallback((fromIndex: number, toIndex: number) => {
-    reorderField(fromIndex, toIndex);
+  const handleReorder = useCallback((fieldId: string, targetFieldId: string) => {
+    reorderField(fieldId, targetFieldId);
   }, [reorderField]);
 
   const handleFieldTypeSelect = useCallback((type: FieldType) => {
@@ -123,6 +123,7 @@ export const FieldListSheet: React.FC<Props> = ({ visible, onClose }) => {
                       onToggle={() => handleToggle(field.id)}
                       onPress={handleFieldPress}
                       onReorder={handleReorder}
+                      allFields={fields}
                     />
                   );
                 })}
@@ -194,8 +195,9 @@ const DraggableTile: React.FC<{
   scrollGesture: any;
   onToggle: () => void;
   onPress: (field: Field) => void;
-  onReorder: (fromIndex: number, toIndex: number) => void;
-}> = ({ field, storeIndex, totalCount, scrollGesture, onToggle, onPress, onReorder }) => {
+  onReorder: (fieldId: string, targetFieldId: string) => void;
+  allFields: Field[];
+}> = ({ field, storeIndex, totalCount, scrollGesture, onToggle, onPress, onReorder, allFields }) => {
   const isActive = useSharedValue(false);
   const translateY = useSharedValue(0);
   const currentStoreIndex = useSharedValue(storeIndex);
@@ -220,7 +222,10 @@ const DraggableTile: React.FC<{
       );
 
       if (targetStoreIndex !== currentStoreIndex.value) {
-        runOnJS(onReorder)(currentStoreIndex.value, targetStoreIndex);
+        const targetField = allFields[targetStoreIndex];
+        if (targetField) {
+          runOnJS(onReorder)(field.id, targetField.id);
+        }
       }
 
       isActive.value = false;

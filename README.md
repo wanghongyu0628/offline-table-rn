@@ -1,56 +1,92 @@
-# Welcome to your Expo app 👋
+# Offline Table RN
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+基于 Expo (React Native) 的离线表格应用，以 [AppFlowy](https://github.com/AppFlowy-IO/AppFlowy) 的 Grid 视图为参考实现，复刻其移动端表格/数据库编辑体验。
 
-## Get started
+## 功能特性
 
-1. Install dependencies
+- **多数据库管理** — 创建、收藏、回收站、Excel 导入导出
+- **丰富字段类型** — 文本、数字、日期、单选/多选、复选框、URL、清单、媒体、二维码等 17 种类型
+- **行详情卡片** — 全屏查看/编辑行数据
+- **过滤排序** — 多条件筛选与字段排序
+- **二维码扫描对比** — 图片扫描 + Excel 数据匹配标注
+- **数据备份恢复** — 本地数据完整备份与恢复
+- **APK 应用内更新** — 版本检测 + 自动下载安装
+- **OTA 热更新** — 基于 EAS Update 的 JS 层热更新
 
-   ```bash
-   npm install
-   ```
+## 技术栈
 
-2. Start the app
+| 技术                        | 说明                |
+| --------------------------- | ------------------- |
+| Expo 55 + React Native 0.83 | 运行时              |
+| React 19                    | UI 框架             |
+| expo-router                 | 文件路由            |
+| NativeWind v4               | Tailwind CSS for RN |
+| Zustand 5                   | 状态管理            |
+| expo-sqlite                 | 本地持久化          |
+| xlsx                        | Excel 导入导出      |
+| TypeScript                  | 严格模式            |
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## 快速开始
 
 ```bash
-npm run reset-project
+# 克隆项目
+git clone https://github.com/wanghongyu0628/offline-table-rn.git
+cd offline-table-rn
+
+# 安装依赖
+npx expo install
+
+# 启动开发服务器
+npx expo start
+
+# Android
+npx expo run:android
+
+# iOS
+npx expo run:ios
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## 项目结构
 
-### Other setup steps
+```
+src/
+├── app/                    # 路由页面（expo-router）
+│   ├── _layout.tsx         # 根布局
+│   ├── index.tsx           # 首页（Grid 列表）
+│   └── grid/[id]/          # Grid 编辑页 + 行详情
+├── store/
+│   └── useGridStore.ts     # Zustand 单 store
+├── services/               # 业务服务层
+│   ├── databaseService.ts  # SQLite CRUD
+│   ├── excelService.ts     # Excel 导入导出
+│   ├── apkUpdateService.ts # APK 更新
+│   └── ...
+├── database/grid/          # Grid 视图核心 UI（对应 AppFlowy Grid 插件）
+│   └── presentation/
+│       ├── MobileGridPage.tsx
+│       └── widgets/        # 单元格、表头、行、工具栏
+├── components/             # 通用组件
+└── mobile/                 # 移动端共享 UI（字段编辑器、过滤/排序）
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## 数据库结构
 
-## Learn more
+SQLite 四表设计：
 
-To learn more about developing your project with Expo, look at the following resources:
+- **grids** — 表格列表（名称、图标、收藏、回收站）
+- **fields** — 字段定义（类型、排序、可见性、选项 JSON）
+- **rows** — 行记录（高度、排序、封面）
+- **cells** — 单元格数据（关联 row_id + field_id，支持 text/number/boolean/json）
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## 开发路线
 
-## Join the community
+- [x] Grid 横向滚动表格 + 拖拽排序
+- [x] 多种单元格编辑器
+- [x] 行详情页
+- [x] 过滤/排序 UI
+- [x] 二维码扫描对比
+- [x] 数据备份恢复
 
-Join our community of developers creating universal apps.
+## 许可证
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+[MIT](LICENSE)

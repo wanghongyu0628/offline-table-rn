@@ -67,7 +67,7 @@ interface GridStore {
   deleteField: (fieldId: string) => void;
   updateField: (fieldId: string, updates: Partial<Pick<Field, 'name' | 'type' | 'options' | 'numberFormat' | 'dateFormat' | 'timeFormat' | 'includeTime' | 'visibility'>>) => void;
   toggleFieldVisibility: (fieldId: string) => void;
-  reorderField: (fromIndex: number, toIndex: number) => void;
+  reorderField: (fieldId: string, targetFieldId: string) => void;
   updateCover: (rowId: string, cover: RowCover) => void;
   removeCover: (rowId: string) => void;
 
@@ -528,12 +528,19 @@ export const useGridStore = create<GridStore>((set, get) => ({
     }
   },
 
-  reorderField: (fromIndex: number, toIndex: number) => {
+  reorderField: (fieldId: string, targetFieldId: string) => {
     const { currentGridId } = get();
     set((state) => {
       const newFields = [...state.fields];
+      const fromIndex = newFields.findIndex((f) => f.id === fieldId);
+      const toIndex = newFields.findIndex((f) => f.id === targetFieldId);
+      if (fromIndex === -1 || toIndex === -1) return state;
       const [movedField] = newFields.splice(fromIndex, 1);
-      newFields.splice(toIndex, 0, movedField);
+      // 重新定位目标字段（splice 后位置可能变了）
+      const newToIndex = newFields.findIndex((f) => f.id === targetFieldId);
+      // 往右拖：插到目标字段后面（+1）；往左拖：插到目标前面
+      const insertIndex = toIndex > fromIndex ? newToIndex + 1 : newToIndex;
+      newFields.splice(insertIndex >= 0 ? insertIndex : 0, 0, movedField);
       return { fields: newFields };
     });
     if (currentGridId) {

@@ -29,7 +29,8 @@ offline-table-rn 是一个基于 Expo (React Native) 的离线表格应用，以
 | `npm run web` | 启动 Web 开发 |
 | `npm run lint` | ESLint 检查（`expo lint`） |
 | `npm run reset-project` | 将示例代码移至 app-example 目录，清空 app 目录 |
-| `./scripts/release.sh "说明"` | 一键发布：递增版本 → EAS 构建 APK → 更新版本配置 → 推送 OTA |
+| `eas update --platform android --channel preview --message "说明"` | 推送 OTA 热更新 |
+| _(APK 发布流程见 `docs/apk-release.md`)_ | 构建 APK + 更新 `apk-version.json` |
 
 ## Architecture
 

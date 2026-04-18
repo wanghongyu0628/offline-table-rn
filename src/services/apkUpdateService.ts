@@ -1,8 +1,8 @@
-// APK 应用内更新服务 — 版本对比、下载、安装
-import * as FileSystem from 'expo-file-system';
+// APK 应用内更新服务 — 从远程 JSON 拉取版本信息
+import * as Application from 'expo-application';
+import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
-import * as Constants from 'expo-constants';
-import { APK_LATEST } from '@/constants/apkVersion';
+import { APK_VERSION_REMOTE_URL } from '@/constants/apkVersion';
 
 export interface ApkUpdateInfo {
   hasUpdate: boolean;
@@ -25,20 +25,47 @@ const isVersionNewer = (a: string, b: string): boolean => {
   return false;
 };
 
-/** 检查 APK 版本（读取随 OTA 分发的 APK_LATEST 常量） */
-export const checkApkUpdate = (): ApkUpdateInfo => {
-  const currentVersion = Constants.expoConfig?.version ?? '0.0.0';
-  const hasUpdate = !!(
-    APK_LATEST.url &&
-    APK_LATEST.version &&
-    isVersionNewer(APK_LATEST.version, currentVersion)
-  );
-  return {
-    hasUpdate,
-    version: APK_LATEST.version,
-    url: APK_LATEST.url,
-    note: APK_LATEST.note,
-  };
+/**
+ * 从远程 JSON 检查 APK 更新
+ *
+ * 远程文件 apk-version.json 格式:
+ * { "version": "0.0.5", "url": "https://...", "note": "更新说明" }
+ *
+ * 客户端用 Application.nativeApplicationVersion（APK 原生版本号，OTA 不影响）
+ * 与远程 version 比较，判断是否需要下载新 APK。
+ */
+export const checkApkUpdate = async (): Promise<ApkUpdateInfo> => {
+  const currentVersion = Application.nativeApplicationVersion ?? '0.0.0';
+
+  try {
+    const response = await fetch(APK_VERSION_REMOTE_URL, {
+      cache: 'no-cache',
+      headers: { 'Accept': 'application/json' },
+    });
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const remote = await response.json();
+
+    const remoteVersion = String(remote.version ?? '');
+    const remoteUrl = String(remote.url ?? '');
+
+    const hasUpdate = !!(
+      remoteUrl &&
+      remoteVersion &&
+      isVersionNewer(remoteVersion, currentVersion)
+    );
+
+    return {
+      hasUpdate,
+      version: remoteVersion,
+      url: remoteUrl,
+      note: String(remote.note ?? ''),
+    };
+  } catch (e) {
+    console.warn('[APK Update] 远程检查失败:', e);
+    return { hasUpdate: false, version: '', url: '', note: '' };
+  }
 };
 
 /** 下载 APK 到缓存目录 */
@@ -47,30 +74,20 @@ export const downloadApk = async (
   onProgress?: (progress: number) => void,
 ): Promise<string> => {
   const fileName = `update_${Date.now()}.apk`;
-  const localUri = `${FileSystem.cacheDirectory}${fileName}`;
+  const destFile = new File(Paths.cache, fileName);
 
-  const downloadable = FileSystem.createDownloadResumable(
-    url,
-    localUri,
-    {},
-    (progress) => {
-      const percent = progress.totalBytesExpectedToWrite > 0
-        ? progress.totalBytesWritten / progress.totalBytesExpectedToWrite
-        : 0;
-      onProgress?.(Math.round(percent * 100));
-    },
-  );
+  const downloaded = await File.downloadFileAsync(url, destFile, {
+    idempotent: true,
+  });
 
-  const result = await downloadable.downloadAsync();
-  if (!result?.uri) throw new Error('APK 下载失败');
-  return result.uri;
+  return 'file://' + downloaded.uri;
 };
 
 /** 调用系统安装器 */
 export const installApk = async (fileUri: string): Promise<void> => {
-  const contentUri = await FileSystem.getContentUriAsync(fileUri);
+  const file = File.fromUri(fileUri);
   await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
-    data: contentUri,
+    data: file.uri,
     flags: 1, // FLAG_GRANT_READ_URI_PERMISSION
     type: 'application/vnd.android.package-archive',
   });

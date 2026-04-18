@@ -48,3 +48,9 @@ app-example
 
 # native build outputs
 **/android/build/
+
+# EAS release state
+.eas-release/
+
+# Serena
+.serena/

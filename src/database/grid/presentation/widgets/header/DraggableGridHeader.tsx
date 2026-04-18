@@ -2,13 +2,16 @@
 // 对应 AppFlowy: MobileGridHeader（使用 ReorderableListView.builder horizontal）
 // 用 activateAfterLongPress 实现长按拖拽列排序
 import React, { useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, Alert, Modal, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, Modal, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   runOnJS,
+  useFrameCallback,
+  scrollTo,
+  type SharedValue,
 } from 'react-native-reanimated';
 import {
   GestureDetector,
@@ -25,27 +28,38 @@ import { router } from 'expo-router';
 interface Props {
   visibleFields: Field[];
   onDragStateChange?: (dragging: boolean) => void;
+  headerScrollRef: React.RefObject<ScrollView | null>;
+  contentScrollRef: React.RefObject<ScrollView | null>;
+  savedScrollX: SharedValue<number>;
 }
 
 const FIELD_WIDTH = 200;
 
-// 可拖拽字段列头 — activateAfterLongPress
+// 可拖拽字段列头 — activateAfterLongPress + 边缘自动滚动
 const DraggableFieldButton: React.FC<{
   field: Field;
   index: number;
   totalCount: number;
   minTargetIndex: number;
+  visibleFields: Field[];
   horizontalGesture: any;
   onPress: (field: Field) => void;
-  onReorder: (fromIndex: number, toIndex: number) => void;
+  onReorder: (fieldId: string, targetFieldId: string) => void;
   onDragStateChange?: (dragging: boolean) => void;
-}> = ({ field, index, totalCount, minTargetIndex, horizontalGesture, onPress, onReorder, onDragStateChange }) => {
+  headerScrollRef: React.RefObject<ScrollView | null>;
+  contentScrollRef: React.RefObject<ScrollView | null>;
+  savedScrollX: SharedValue<number>;
+}> = ({ field, index, totalCount, minTargetIndex, visibleFields, horizontalGesture, onPress, onReorder, onDragStateChange, headerScrollRef, contentScrollRef, savedScrollX }) => {
   const iconColor = getFieldColor(field.type);
   const iconName = getFieldIcon(field.type);
 
   const isActive = useSharedValue(false);
   const translateX = useSharedValue(0);
   const currentIndex = useSharedValue(index);
+  // 边缘自动滚动
+  const fingerAbsX = useSharedValue(-1);
+  const autoScrollCompensation = useSharedValue(0);
+  const currentAutoScrollX = useSharedValue(0);
 
   currentIndex.value = index;
 
@@ -54,32 +68,75 @@ const DraggableFieldButton: React.FC<{
     .blocksExternalGesture(horizontalGesture)
     .onStart(() => {
       isActive.value = true;
+      autoScrollCompensation.value = 0;
+      currentAutoScrollX.value = savedScrollX.value;
       if (onDragStateChange) runOnJS(onDragStateChange)(true);
     })
     .onUpdate((event) => {
       translateX.value = event.translationX;
+      fingerAbsX.value = event.absoluteX;
     })
     .onEnd(() => {
-      const offset = Math.round(translateX.value / FIELD_WIDTH);
+      const totalOffset = translateX.value + autoScrollCompensation.value;
+      const offset = Math.round(totalOffset / FIELD_WIDTH);
       const targetIndex = Math.max(minTargetIndex, Math.min(totalCount - 1, currentIndex.value + offset));
 
       if (targetIndex !== currentIndex.value) {
-        runOnJS(onReorder)(currentIndex.value, targetIndex);
+        const targetField = visibleFields[targetIndex];
+        if (targetField) {
+          runOnJS(onReorder)(field.id, targetField.id);
+        }
       }
 
       isActive.value = false;
       translateX.value = 0;
+      autoScrollCompensation.value = 0;
+      fingerAbsX.value = -1;
       if (onDragStateChange) runOnJS(onDragStateChange)(false);
     })
     .onFinalize(() => {
       isActive.value = false;
       translateX.value = 0;
+      autoScrollCompensation.value = 0;
+      fingerAbsX.value = -1;
       if (onDragStateChange) runOnJS(onDragStateChange)(false);
     });
 
+  // 边缘自动滚动 — 手指靠近屏幕边缘时持续滚动表格
+  const SCREEN_W = GridSize.screenWidth;
+  const EDGE = 60;
+  const SPEED = 5;
+  const maxAutoScrollX = Math.max(0, (totalCount + 1) * FIELD_WIDTH + GridSize.horizontalHeaderPadding * 2 - SCREEN_W);
+
+  useFrameCallback(() => {
+    if (!isActive.value || fingerAbsX.value < 0) return;
+
+    if (fingerAbsX.value < EDGE) {
+      // 向左滚动
+      const newX = Math.max(0, currentAutoScrollX.value - SPEED);
+      if (newX !== currentAutoScrollX.value) {
+        autoScrollCompensation.value -= (currentAutoScrollX.value - newX);
+        currentAutoScrollX.value = newX;
+        savedScrollX.value = newX;
+        scrollTo(headerScrollRef, newX, 0, false);
+        scrollTo(contentScrollRef, newX, 0, false);
+      }
+    } else if (fingerAbsX.value > SCREEN_W - EDGE) {
+      // 向右滚动
+      const newX = Math.min(maxAutoScrollX, currentAutoScrollX.value + SPEED);
+      if (newX !== currentAutoScrollX.value) {
+        autoScrollCompensation.value += (newX - currentAutoScrollX.value);
+        currentAutoScrollX.value = newX;
+        savedScrollX.value = newX;
+        scrollTo(headerScrollRef, newX, 0, false);
+        scrollTo(contentScrollRef, newX, 0, false);
+      }
+    }
+  }, true);
+
   const animatedStyle = useAnimatedStyle(() => {
     const active = isActive.value;
-    const tx = translateX.value;
+    const tx = translateX.value + autoScrollCompensation.value;
     // 非拖拽状态：返回静态样式，避免不必要的 reanimated 计算
     if (!active && tx === 0) {
       return {
@@ -159,7 +216,7 @@ const fieldStyles = StyleSheet.create({
 });
 
 // 主组件
-export const DraggableGridHeader: React.FC<Props> = ({ visibleFields, onDragStateChange }) => {
+export const DraggableGridHeader: React.FC<Props> = ({ visibleFields, onDragStateChange, headerScrollRef, contentScrollRef, savedScrollX }) => {
   const toggleFieldVisibility = useGridStore((s) => s.toggleFieldVisibility);
   const deleteField = useGridStore((s) => s.deleteField);
   const createField = useGridStore((s) => s.createField);
@@ -296,10 +353,14 @@ export const DraggableGridHeader: React.FC<Props> = ({ visibleFields, onDragStat
               index={index}
               totalCount={visibleFields.length}
               minTargetIndex={1}
+              visibleFields={visibleFields}
               horizontalGesture={horizontalScrollGesture}
               onPress={handleFieldPress}
               onReorder={reorderField}
               onDragStateChange={onDragStateChange}
+              headerScrollRef={headerScrollRef}
+              contentScrollRef={contentScrollRef}
+              savedScrollX={savedScrollX}
             />
           )
         ))}
